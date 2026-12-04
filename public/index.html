@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nice One Dubber Pro 9:16</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Noto Sans Khmer', sans-serif; }
+    body { margin: 0; background: #0b0f19; color: #f8fafc; padding: 16px; }
+    .card { max-width: 480px; margin: 0 auto; background: #131a2a; border: 1px solid #26324d; border-radius: 18px; padding: 18px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+    h1 { font-size: 20px; margin: 0 0 4px; color: #38bdf8; }
+    p.sub { font-size: 13px; color: #94a3b8; margin: 0 0 16px; }
+    label { display: block; font-size: 13px; margin: 12px 0 6px; color: #cbd5e1; font-weight: bold; }
+    input[type="text"], input[type="file"], select { width: 100%; padding: 11px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 16px; transition: 0.2s; }
+    .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; }
+    .btn-download { background: linear-gradient(135deg, #10b981, #059669); color: white; display: none; text-align: center; text-decoration: none; }
+    .btn-srt { background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; display: none; margin-top: 10px; }
+    .progress-box { margin-top: 16px; background: #0f172a; border-radius: 12px; padding: 12px; border: 1px solid #1e293b; display: none; }
+    .bar-bg { width: 100%; height: 12px; background: #1e293b; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #06b6d4, #8b5cf6); transition: width 0.4s; }
+    .status-text { font-size: 13px; color: #e2e8f0; display: flex; justify-content: space-between; }
+    .error-text { color: #f87171; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🎬 Nice One Dubber Pro 9:16</h1>
+    <p class="sub">បកប្រែ បិទព្រិល និងបញ្ចូលសំឡេងខ្មែរស្វ័យប្រវត្តិ</p>
+
+    <label>១. ជ្រើសរើសវីដេអូ (MP4)</label>
+    <input type="file" id="videoInput" accept="video/*" />
+
+    <label>២. បញ្ចូល Gemini API Key (អាចដាក់ច្រើន Key ផ្តាច់ដោយក្បៀស ,)</label>
+    <input type="text" id="apiKeysInput" placeholder="AIzaSy..., AIzaSy..." />
+
+    <div class="row">
+      <div>
+        <label>៣. សំឡេងនិយាយខ្មែរ</label>
+        <select id="voiceMode">
+          <option value="dual">ប្រុស + ស្រី អូតូ</option>
+          <option value="female">សំឡេងស្រី (Sreymom)</option>
+          <option value="male">សំឡេងប្រុស (Piseth)</option>
+        </select>
+      </div>
+      <div>
+        <label>៤. ល្បឿននិយាយ</label>
+        <select id="speedFactor">
+          <option value="1.0">ធម្មតា (1.0x)</option>
+          <option value="1.15">លឿនបន្តិច (1.15x)</option>
+          <option value="1.25">លឿន (1.25x)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>៥. បិទព្រិលអក្សរចិន</label>
+        <select id="autoBlur">
+          <option value="true">បើកបិទព្រិល</option>
+          <option value="false">មិនបិទព្រិល</option>
+        </select>
+      </div>
+      <div>
+        <label>៦. ទីតាំងបិទព្រិល</label>
+        <select id="blurPos">
+          <option value="0.74">ខាងក្រោមល្មម (74%)</option>
+          <option value="0.68">ខ្ពស់បន្តិច (68%)</option>
+          <option value="0.80">ទាបខាងក្រោម (80%)</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="startBtn" onclick="startDubbing()">🚀 ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេង</button>
+
+    <div class="progress-box" id="progressBox">
+      <div class="status-text">
+        <span id="stepText">កំពុងចាប់ផ្តើម...</span>
+        <span id="pctText">0%</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+      <div class="error-text" id="errorText"></div>
+    </div>
+
+    <a class="btn btn-download" id="downloadMp4Btn" href="#" download>⬇️ ទាញយកវីដេអូ MP4 (សំឡេងខ្មែរ)</a>
+    <button class="btn btn-srt" id="downloadSrtBtn" onclick="downloadSrt()">📝 ទាញយកអក្សរ SRT</button>
+  </div>
+
+  <script>
+    const savedKeys = localStorage.getItem('nd_pro_keys');
+    if (savedKeys) document.getElementById('apiKeysInput').value = savedKeys;
+
+    let currentSrt = '';
+    let pollTimer = null;
+
+    async function startDubbing() {
+      const fileInput = document.getElementById('videoInput');
+      if (!fileInput.files || !fileInput.files[0]) {
+        alert('សូមជ្រើសរើសឯកសារវីដេអូជាមុនសិន!');
+        return;
+      }
+
+      const rawKeys = document.getElementById('apiKeysInput').value.trim();
+      if (rawKeys) localStorage.setItem('nd_pro_keys', rawKeys);
+      const keysArray = rawKeys.split(',').map(k => k.trim()).filter(Boolean);
+
+      const formData = new FormData();
+      formData.append('video', fileInput.files[0]);
+      formData.append('apiKeys', JSON.stringify(keysArray));
+      formData.append('voiceMode', document.getElementById('voiceMode').value);
+      formData.append('speedFactor', document.getElementById('speedFactor').value);
+      formData.append('autoBlur', document.getElementById('autoBlur').value);
+      formData.append('blurPos', document.getElementById('blurPos').value);
+      formData.append('blurHeight', '0.18');
+
+      document.getElementById('startBtn').disabled = true;
+      document.getElementById('progressBox').style.display = 'block';
+      document.getElementById('downloadMp4Btn').style.display = 'none';
+      document.getElementById('downloadSrtBtn').style.display = 'none';
+      document.getElementById('errorText').textContent = '';
+      updateProgress(10, 'កំពុងបញ្ជូនវីដេអូឡើង Server...');
+
+      try {
+        const res = await fetch('/api/dub', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || 'Upload បរាជ័យ');
+
+        pollTimer = setInterval(() => checkStatus(data.jobId), 2500);
+      } catch (err) {
+        document.getElementById('errorText').textContent = 'បញ្ហា៖ ' + err.message;
+        document.getElementById('startBtn').disabled = false;
+      }
+    }
+
+    async function checkStatus(jobId) {
+      try {
+        const res = await fetch('/api/status/' + jobId);
+        const job = await res.json();
+
+        if (job.progress) updateProgress(job.progress, job.step || '');
+
+        if (job.status === 'done') {
+          clearInterval(pollTimer);
+          updateProgress(100, job.step || 'រួចរាល់ 100%!');
+          currentSrt = job.srt || '';
+          const dlBtn = document.getElementById('downloadMp4Btn');
+          dlBtn.href = job.downloadUrl;
+          dlBtn.style.display = 'block';
+          if (currentSrt) document.getElementById('downloadSrtBtn').style.display = 'block';
+          document.getElementById('startBtn').disabled = false;
+        } else if (job.status === 'error') {
+          clearInterval(pollTimer);
+          document.getElementById('errorText').textContent = 'Error: ' + (job.error || 'មិនស្គាល់មូលហេតុ');
+          document.getElementById('startBtn').disabled = false;
+        }
+      } catch (e) {}
+    }
+
+    function updateProgress(pct, step) {
+      document.getElementById('pctText').textContent = pct + '%';
+      document.getElementById('barFill').style.width = pct + '%';
+      document.getElementById('stepText').textContent = step;
+    }
+
+    function downloadSrt() {
+      const blob = new Blob([currentSrt], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'khmer_subtitle_' + Date.now() + '.srt';
+      a.click();
+    }
+  </script>
+</body>
+  </html>
+  
