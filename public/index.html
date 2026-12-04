@@ -74,8 +74,85 @@
     <div class="input-group">
       <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ១.២ ម៉ោង)</label>
       <label class="file-box">
-        <span class="file-btn">ជ្រើសរើសឯ
-            <script>
+        <span class="file-btn">ជ្រើសរើសឯកសារ</span>
+        <span class="file-name" id="fileNameDisplay">មិនទាន់មានឯកសារជ្រើសរើសទេ</span>
+        <input type="file" id="videoFile" accept="video/mp4,video/*" hidden />
+      </label>
+    </div>
+
+    <div class="input-group">
+      <label class="input-label">
+        <span>២. Gemini API Key (លាក់សុវត្ថិភាព)</span>
+        <span class="key-badge" id="keyCountBadge">0 Key</span>
+      </label>
+      <div class="key-wrapper">
+        <input type="password" id="apiKeyInput" class="key-input" placeholder="បញ្ចូល Key ច្រើនផ្តាច់ដោយក្បៀស (,)" oninput="updateKeyCount()" />
+        <button type="button" class="eye-btn" id="toggleKeyBtn" onclick="toggleKeyVisibility()">👁️ បង្ហាញ</button>
+      </div>
+    </div>
+
+    <div class="studio-frame">
+      <div class="left-dock">
+        <div class="dock-item active" onclick="openPanel('settings', this)"><span class="dock-icon">🎚️</span><span class="dock-text">កំណត់</span></div>
+        <div class="dock-item" onclick="document.getElementById('videoFile').click()"><span class="dock-icon">🎬</span><span class="dock-text">វីដេអូ</span></div>
+        <div class="dock-item" onclick="toggleLoop(this)"><span class="dock-icon">🔄</span><span class="dock-text">វិលជុំ</span></div>
+        <div class="dock-item" onclick="openPanel('zoom', this)"><span class="dock-icon">🔍</span><span class="dock-text">បង្រួម/ពង្រីក</span></div>
+        <div class="dock-divider"></div>
+        <div class="dock-item green-ring" onclick="openPanel('speed', this)"><span class="dock-icon">1</span><span class="dock-text">ល្បឿន</span></div>
+        <div class="dock-item green-ring" onclick="openPanel('voice', this)"><span class="dock-icon">2</span><span class="dock-text">សំឡេង</span></div>
+        <div class="dock-item green-ring active" onclick="openPanel('subtitle', this)"><span class="dock-icon">3</span><span class="dock-text">អក្សររត់</span></div>
+        <div class="dock-item green-ring" onclick="openPanel('blur', this)"><span class="dock-icon">4</span><span class="dock-text">ព្រិលបាំង</span></div>
+        <div class="dock-item green-ring" onclick="openPanel('height', this)"><span class="dock-icon">5</span><span class="dock-text">កម្ពស់</span></div>
+      </div>
+
+      <div class="right-stage">
+        <div class="top-pills">
+          <div class="pill-btn active" onclick="togglePill(this, 'blurOn')"><span class="pill-en">Blur</span><span class="pill-km">ព្រិល</span></div>
+          <div class="pill-btn active" onclick="togglePill(this, 'textOn')"><span class="pill-en">Text</span><span class="pill-km">អត្ថបទ</span></div>
+          <div class="pill-btn active" onclick="togglePill(this, 'titleOn')"><span class="pill-en">Title</span><span class="pill-km">ចំណងជើង</span></div>
+          <div class="pill-btn" onclick="openPanel('zoom', null)"><span class="pill-en">Zoom</span><span class="pill-km">បង្រួម</span></div>
+          <div class="pill-btn" onclick="openPanel('height', null)"><span class="pill-en">Pos</span><span class="pill-km">កម្ពស់</span></div>
+        </div>
+
+        <div class="video-viewport">
+          <div class="top-story-title" id="topTitlePreview">✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)</div>
+          <video id="previewVideo" playsinline controls></video>
+          <div class="placeholder-msg" id="videoPlaceholder">ចុច <b>🎬 វីដេអូ</b> ដើម្បីជ្រើសរើសវីដេអូ</div>
+          <div class="blur-overlay-box" id="blurBoxPreview">អក្សរខ្មែរ + របារបិទព្រិលអក្សរចិន</div>
+        </div>
+
+        <div class="timeline-bar">
+          <span id="curTime">00:00</span>
+          <input type="range" id="seekSlider" value="0" min="0" max="100" step="0.1" />
+          <span id="durTime">00:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-drawer" id="controlDrawer">
+      <div class="drawer-title" id="drawerTitle">⚙️ ចំណងជើងរឿង & ការកំណត់រហ័ស</div>
+      <div class="drawer-row" id="drawerContent">
+        <input type="text" id="customTitleInput" class="drawer-input" placeholder="ទុកទំនេរដើម្បីឱ្យ AI ដាក់ចំណងជើងស្វ័យប្រវត្តិ..." oninput="syncTitlePreview(this.value)" />
+        <select onchange="state.voice = this.value">
+          <option value="dual">សំឡេង៖ ប្រុស + ស្រី អូតូ (Piseth & Sreymom)</option>
+          <option value="male">សំឡេងប្រុស (Piseth Neural)</option>
+          <option value="female">សំឡេងស្រី (Sreymom Neural)</option>
+        </select>
+      </div>
+    </div>
+
+    <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()">🚀 ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេង</button>
+
+    <div class="progress-box" id="progressBox">
+      <div class="progress-header"><span id="progressLabel">កំពុងដំណើរការ...</span><span id="progressPercent">0%</span></div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="status-msg" id="statusMsg">សូមរង់ចាំបន្តិច...</div>
+      <div class="action-btns" id="actionBtns">
+        <a href="#" class="download-btn" id="downloadBtn" download>⬇️ ទាញយកវីដេអូ MP4 ទុក</a>
+      </div>
+    </div>
+  </div>
+    <script>
     const state = { voice: 'dual', speed: '1.0', blurMode: 'blur', blurY: 74, subtitleOn: true, autoTitle: true, customTitle: '', videoZoom: 92 };
     const videoFile = document.getElementById('videoFile');
     const previewVideo = document.getElementById('previewVideo');
@@ -253,5 +330,4 @@
     }
   </script>
 </body>
-        </html>
-          
+</html>
