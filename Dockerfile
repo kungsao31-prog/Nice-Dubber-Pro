@@ -5,13 +5,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     fontconfig \
+    fonts-khmer \
     fonts-noto-core \
+    fonts-noto-ui-core \
     fonts-noto-extra \
     libass9 \
     libharfbuzz0b \
     libfribidi0 \
     && pip3 install --no-cache-dir --break-system-packages edge-tts \
-    && fc-cache -f \
+    && fc-cache -fv \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
