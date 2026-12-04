@@ -1,0 +1,16 @@
+{
+  "name": "Nice One Dubber Pro 9:16",
+  "short_name": "Nice Dubber",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070b12",
+  "theme_color": "#070b12",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3074/3074767.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
