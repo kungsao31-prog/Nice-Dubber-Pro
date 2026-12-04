@@ -11,61 +11,57 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg-dark: #070b12;
-      --panel-bg: #0e1624;
-      --card-bg: #131d2f;
-      --neon-cyan: #22f3c8;
-      --neon-glow: rgba(34, 243, 200, 0.35);
-      --border-dim: rgba(34, 243, 200, 0.28);
-      --text-main: #eef7f5;
-      --text-muted: #8ea5b5;
-    }
+    :root { --bg-dark: #070b12; --panel-bg: #0e1624; --card-bg: #131d2f; --neon-cyan: #22f3c8; --neon-glow: rgba(34, 243, 200, 0.35); --border-dim: rgba(34, 243, 200, 0.28); --text-main: #eef7f5; --text-muted: #8ea5b5; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Kantumruy Pro', sans-serif; }
-    body { background: var(--bg-dark); color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; padding: 10px 8px 40px; }
-    .app-container { width: 100%; max-width: 440px; background: var(--panel-bg); border: 1px solid var(--border-dim); border-radius: 22px; padding: 14px; box-shadow: 0 12px 35px rgba(0,0,0,0.65); }
-    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .header h1 { font-size: 1.15rem; color: var(--neon-cyan); display: flex; align-items: center; gap: 6px; }
-    .install-apk-btn { background: linear-gradient(135deg, #00c896, #008f6b); color: #fff; border: none; border-radius: 10px; padding: 6px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-    .input-group { margin-bottom: 10px; }
-    .input-label { font-size: 0.85rem; font-weight: 600; color: #cde2df; margin-bottom: 5px; display: block; }
-    .file-box, .text-input { width: 100%; background: var(--card-bg); border: 1px solid #253652; border-radius: 12px; padding: 9px 12px; color: #fff; font-size: 0.88rem; outline: none; }
-    .file-box { display: flex; align-items: center; gap: 10px; cursor: pointer; }
-    .file-btn { background: #e2e8f0; color: #0f172a; font-weight: 700; padding: 5px 10px; border-radius: 7px; font-size: 0.8rem; white-space: nowrap; }
-    .file-name { color: var(--text-muted); font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .studio-frame { background: #0a101b; border: 1.5px solid var(--border-dim); border-radius: 20px; padding: 10px; margin: 12px 0; display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
-    .left-dock { display: flex; flex-direction: column; align-items: center; gap: 7px; padding-top: 2px; }
-    .dock-item { width: 56px; height: 52px; border-radius: 14px; background: #111b2b; border: 1.5px solid #263954; color: #a9c4d4; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; user-select: none; }
+    body { background: var(--bg-dark); color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; padding: 8px 6px 40px; overflow-x: hidden; }
+    .app-container { width: 100%; max-width: 430px; background: var(--panel-bg); border: 1px solid var(--border-dim); border-radius: 22px; padding: 12px; box-shadow: 0 12px 35px rgba(0,0,0,0.65); }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .header h1 { font-size: 1.12rem; color: var(--neon-cyan); display: flex; align-items: center; gap: 5px; }
+    .install-apk-btn { background: linear-gradient(135deg, #00c896, #008f6b); color: #fff; border: none; border-radius: 10px; padding: 6px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .input-group { margin-bottom: 9px; }
+    .input-label { font-size: 0.82rem; font-weight: 600; color: #cde2df; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .key-badge { background: rgba(34, 243, 200, 0.15); color: var(--neon-cyan); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; }
+    .file-box, .key-wrapper { width: 100%; background: var(--card-bg); border: 1px solid #253652; border-radius: 12px; padding: 8px 10px; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .file-box { cursor: pointer; }
+    .file-btn { background: #e2e8f0; color: #0f172a; font-weight: 700; padding: 5px 9px; border-radius: 7px; font-size: 0.78rem; white-space: nowrap; }
+    .file-name { color: var(--text-muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .key-input { flex: 1; background: transparent; border: none; color: #fff; font-size: 0.86rem; outline: none; }
+    .eye-btn { background: #1d2b44; border: 1px solid #30466b; color: #cde2df; border-radius: 7px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
+    .studio-frame { width: 100%; background: #0a101b; border: 1.5px solid var(--border-dim); border-radius: 20px; padding: 8px; margin: 10px 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 7px; overflow: hidden; }
+    .left-dock { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .dock-item { width: 52px; height: 48px; border-radius: 13px; background: #111b2b; border: 1.5px solid #263954; color: #a9c4d4; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; user-select: none; }
     .dock-item.green-ring { border-color: rgba(34, 243, 200, 0.55); color: var(--neon-cyan); }
-    .dock-item.active { background: rgba(34, 243, 200, 0.16); border-color: var(--neon-cyan); color: #fff; box-shadow: 0 0 14px var(--neon-glow); }
-    .dock-icon { font-size: 1.05rem; line-height: 1.1; font-weight: 700; }
-    .dock-text { font-size: 0.65rem; font-weight: 600; margin-top: 2px; white-space: nowrap; }
-    .dock-divider { width: 34px; height: 1px; background: #23354d; margin: 2px 0; }
-    .right-stage { display: flex; flex-direction: column; gap: 8px; }
-    .top-pills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-    .pill-btn { background: #121d2e; border: 1px solid #283c59; border-radius: 10px; padding: 5px 2px; text-align: center; color: #b7cede; cursor: pointer; }
-    .pill-btn.active { background: rgba(34, 243, 200, 0.18); border-color: var(--neon-cyan); color: #fff; box-shadow: 0 0 10px var(--neon-glow); }
-    .pill-en { font-size: 0.68rem; font-weight: 700; display: block; }
-    .pill-km { font-size: 0.6rem; color: var(--neon-cyan); display: block; margin-top: 1px; }
-    .video-viewport { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #05080f; border: 1.5px solid var(--neon-cyan); border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-    .video-viewport video { width: 100%; height: 100%; object-fit: cover; }
-    .placeholder-msg { text-align: center; color: var(--text-muted); font-size: 0.8rem; padding: 16px; }
-    .blur-overlay-box { position: absolute; left: 5%; width: 90%; height: 44px; top: 72%; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px dashed rgba(34, 243, 200, 0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fde047; font-size: 0.78rem; font-weight: 700; pointer-events: none; text-shadow: 0 1px 3px #000; }
-    .timeline-bar { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: #9cb3c9; padding: 0 4px; }
+    .dock-item.active { background: rgba(34, 243, 200, 0.16); border-color: var(--neon-cyan); color: #fff; box-shadow: 0 0 12px var(--neon-glow); }
+    .dock-icon { font-size: 0.98rem; line-height: 1.1; font-weight: 700; }
+    .dock-text { font-size: 0.6rem; font-weight: 600; margin-top: 2px; white-space: nowrap; }
+    .dock-divider { width: 30px; height: 1px; background: #23354d; margin: 1px 0; }
+    .right-stage { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .top-pills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
+    .pill-btn { background: #121d2e; border: 1px solid #283c59; border-radius: 9px; padding: 4px 1px; text-align: center; color: #b7cede; cursor: pointer; }
+    .pill-btn.active { background: rgba(34, 243, 200, 0.18); border-color: var(--neon-cyan); color: #fff; box-shadow: 0 0 8px var(--neon-glow); }
+    .pill-en { font-size: 0.64rem; font-weight: 700; display: block; }
+    .pill-km { font-size: 0.56rem; color: var(--neon-cyan); display: block; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+    .video-viewport { position: relative; width: 100%; aspect-ratio: 9 / 16; background: #05080f; border: 1.5px solid var(--neon-cyan); border-radius: 15px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .video-viewport video { width: 92%; height: 92%; object-fit: contain; border-radius: 8px; transition: width 0.2s, height 0.2s; }
+    .top-story-title { position: absolute; top: 8px; left: 6%; width: 88%; background: rgba(7, 11, 18, 0.72); border: 1px solid rgba(34, 243, 200, 0.45); border-radius: 8px; padding: 4px 8px; text-align: center; color: #fde047; font-size: 0.76rem; font-weight: 700; z-index: 4; pointer-events: none; text-shadow: 0 1px 3px #000; }
+    .placeholder-msg { position: absolute; text-align: center; color: var(--text-muted); font-size: 0.78rem; padding: 14px; }
+    .blur-overlay-box { position: absolute; left: 6%; width: 88%; height: 40px; top: 74%; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px dashed rgba(34, 243, 200, 0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.74rem; font-weight: 700; pointer-events: none; text-shadow: 0 1px 3px #000; }
+    .timeline-bar { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: #9cb3c9; padding: 0 2px; }
     .timeline-bar input[type="range"] { flex: 1; accent-color: var(--neon-cyan); height: 4px; }
-    .control-drawer { background: var(--card-bg); border: 1px solid #273b59; border-radius: 14px; padding: 10px 12px; margin-bottom: 12px; }
-    .drawer-title { font-size: 0.82rem; color: var(--neon-cyan); font-weight: 700; margin-bottom: 8px; }
+    .control-drawer { background: var(--card-bg); border: 1px solid #273b59; border-radius: 14px; padding: 10px; margin-bottom: 10px; }
+    .drawer-title { font-size: 0.8rem; color: var(--neon-cyan); font-weight: 700; margin-bottom: 7px; }
     .drawer-row { display: flex; flex-direction: column; gap: 6px; }
-    select, input[type="range"].full-range { width: 100%; background: #0b121e; color: #fff; border: 1px solid #2c4263; border-radius: 9px; padding: 8px 10px; font-size: 0.85rem; }
-    .start-btn { width: 100%; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; border: none; border-radius: 14px; padding: 13px; font-size: 0.98rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45); }
-    .start-btn:disabled { opacity: 0.6; }
-    .progress-box { display: none; background: var(--card-bg); border: 1px solid #263954; border-radius: 14px; padding: 12px; margin-top: 12px; }
-    .progress-header { display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 6px; }
-    .progress-track { width: 100%; height: 9px; background: #090e17; border-radius: 99px; overflow: hidden; }
+    select, input[type="text"].drawer-input, input[type="range"].full-range { width: 100%; background: #0b121e; color: #fff; border: 1px solid #2c4263; border-radius: 9px; padding: 8px 10px; font-size: 0.83rem; outline: none; }
+    .start-btn { width: 100%; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; border: none; border-radius: 14px; padding: 13px; font-size: 0.96rem; font-weight: 700; cursor: pointer; box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45); }
+    .start-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .progress-box { display: none; background: var(--card-bg); border: 1px solid #263954; border-radius: 14px; padding: 12px; margin-top: 10px; }
+    .progress-header { display: flex; justify-content: space-between; font-size: 0.83rem; margin-bottom: 6px; font-weight: 600; }
+    .progress-track { width: 100%; height: 10px; background: #090e17; border-radius: 99px; overflow: hidden; }
     .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #22f3c8, #6366f1); transition: width 0.35s; }
     .status-msg { font-size: 0.8rem; margin-top: 8px; color: #a5f3fc; word-break: break-word; }
     .status-msg.error { color: #f87171; }
-    .download-btn { display: none; width: 100%; margin-top: 10px; background: linear-gradient(135deg, #10b981, #059669); color: #fff; text-align: center; text-decoration: none; padding: 12px; border-radius: 12px; font-weight: 700; font-size: 0.92rem; }
+    .action-btns { display: none; gap: 8px; margin-top: 10px; }
+    .download-btn { flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: #fff; text-align: center; text-decoration: none; padding: 11px; border-radius: 11px; font-weight: 700; font-size: 0.88rem; display: block; }
   </style>
 </head>
 <body>
@@ -76,91 +72,34 @@
     </div>
 
     <div class="input-group">
-      <label class="input-label">១. ជ្រើសរើសវីដេអូ (MP4)</label>
+      <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ១.២ ម៉ោង)</label>
       <label class="file-box">
-        <span class="file-btn">ជ្រើសរើសឯកសារ</span>
-        <span class="file-name" id="fileNameDisplay">មិនទាន់មានឯកសារជ្រើសរើសទេ</span>
-        <input type="file" id="videoFile" accept="video/mp4,video/*" hidden />
-      </label>
-    </div>
-
-    <div class="input-group">
-      <label class="input-label">២. បញ្ចូល Gemini API Key (អាចដាក់ច្រើន Key ផ្តាច់ដោយក្បៀស ,)</label>
-      <input type="text" id="apiKeyInput" class="text-input" placeholder="AIzaSy... ឬ Key របស់បង" />
-    </div>
-
-    <div class="studio-frame">
-      <div class="left-dock">
-        <div class="dock-item active" onclick="openPanel('settings', this)"><span class="dock-icon">🎚️</span><span class="dock-text">កំណត់</span></div>
-        <div class="dock-item" onclick="document.getElementById('videoFile').click()"><span class="dock-icon">🎬</span><span class="dock-text">វីដេអូ</span></div>
-        <div class="dock-item" onclick="toggleLoop(this)"><span class="dock-icon">🔄</span><span class="dock-text">វិលជុំ</span></div>
-        <div class="dock-item" onclick="openPanel('effect', this)"><span class="dock-icon">✨</span><span class="dock-text">ផលប៉ះពាល់</span></div>
-        <div class="dock-divider"></div>
-        <div class="dock-item green-ring" onclick="openPanel('speed', this)"><span class="dock-icon">1</span><span class="dock-text">ល្បឿន</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('voice', this)"><span class="dock-icon">2</span><span class="dock-text">សំឡេង</span></div>
-        <div class="dock-item green-ring active" onclick="openPanel('subtitle', this)"><span class="dock-icon">3</span><span class="dock-text">អក្សររត់</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('blur', this)"><span class="dock-icon">4</span><span class="dock-text">ព្រិលបាំង</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('height', this)"><span class="dock-icon">5</span><span class="dock-text">កម្ពស់</span></div>
-      </div>
-
-      <div class="right-stage">
-        <div class="top-pills">
-          <div class="pill-btn active" onclick="togglePill(this, 'blurOn')"><span class="pill-en">Blur</span><span class="pill-km">ព្រិល</span></div>
-          <div class="pill-btn active" onclick="togglePill(this, 'textOn')"><span class="pill-en">Text</span><span class="pill-km">អត្ថបទ</span></div>
-          <div class="pill-btn active" onclick="togglePill(this, 'dubOn')"><span class="pill-en">Dub</span><span class="pill-km">បញ្ចូលសំឡេង</span></div>
-          <div class="pill-btn" onclick="openPanel('speed', null)"><span class="pill-en">Med</span><span class="pill-km">មធ្យម</span></div>
-          <div class="pill-btn" onclick="openPanel('height', null)"><span class="pill-en">Blur</span><span class="pill-km">ព្រិលគែម</span></div>
-        </div>
-
-        <div class="video-viewport">
-          <video id="previewVideo" playsinline></video>
-          <div class="placeholder-msg" id="videoPlaceholder">ចុច <b>🎬 វីដេអូ</b> ឬ <b>ជ្រើសរើសឯកសារ</b> ដើម្បីមើលគំរូ 9:16</div>
-          <div class="blur-overlay-box" id="blurBoxPreview">អក្សរខ្មែរ + របារបិទព្រិលអក្សរចិន</div>
-        </div>
-
-        <div class="timeline-bar">
-          <span id="curTime">00:00</span>
-          <input type="range" id="seekSlider" value="0" min="0" max="100" step="0.1" />
-          <span id="durTime">00:00</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="control-drawer" id="controlDrawer">
-      <div class="drawer-title" id="drawerTitle">⚙️ ការកំណត់សំឡេង និងការបកប្រែ</div>
-      <div class="drawer-row" id="drawerContent">
-        <select onchange="state.voice = this.value">
-          <option value="auto">សំឡេងខ្មែរ៖ ប្រុស + ស្រី អូតូ (Piseth & Sreymom)</option>
-          <option value="male">សំឡេងប្រុស (Piseth Neural)</option>
-          <option value="female">សំឡេងស្រី (Sreymom Neural)</option>
-        </select>
-        <select onchange="state.speed = this.value">
-          <option value="1.0">ល្បឿននិយាយ៖ ធម្មតា (1.0x)</option>
-          <option value="1.1">ល្បឿននិយាយ៖ លឿនបន្តិច (1.1x)</option>
-          <option value="1.2">ល្បឿននិយាយ៖ លឿន (1.2x)</option>
-          <option value="0.9">ល្បឿននិយាយ៖ យឺតបន្តិច (0.9x)</option>
-        </select>
-      </div>
-    </div>
-
-    <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()">🚀 ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេង</button>
-
-    <div class="progress-box" id="progressBox">
-      <div class="progress-header"><span id="progressLabel">កំពុងដំណើរការ...</span><span id="progressPercent">0%</span></div>
-      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
-      <div class="status-msg" id="statusMsg">សូមរង់ចាំបន្តិច...</div>
-      <a href="#" class="download-btn" id="downloadBtn" download>⬇️ ទាញយកវីដេអូ MP4 (សំឡេងខ្មែរ)</a>
-    </div>
-  </div>
-    <script>
-    const state = { voice: 'auto', speed: '1.0', blurMode: 'blur', blurY: 72, subtitleOn: true, dubOn: true };
+        <span class="file-btn">ជ្រើសរើសឯ
+            <script>
+    const state = { voice: 'dual', speed: '1.0', blurMode: 'blur', blurY: 74, subtitleOn: true, autoTitle: true, customTitle: '', videoZoom: 92 };
     const videoFile = document.getElementById('videoFile');
     const previewVideo = document.getElementById('previewVideo');
     const blurBox = document.getElementById('blurBoxPreview');
+    const topTitleBox = document.getElementById('topTitlePreview');
     const apiKeyInput = document.getElementById('apiKeyInput');
 
     const savedKey = localStorage.getItem('nice_dubber_api_key');
     if (savedKey) apiKeyInput.value = savedKey;
+    updateKeyCount();
+
+    function updateKeyCount() {
+      const keys = apiKeyInput.value.split(',').map(k => k.trim()).filter(Boolean);
+      document.getElementById('keyCountBadge').textContent = `${keys.length} Key ត្រៀមរួច`;
+    }
+    function toggleKeyVisibility() {
+      const btn = document.getElementById('toggleKeyBtn');
+      if (apiKeyInput.type === 'password') { apiKeyInput.type = 'text'; btn.textContent = '🙈 លាក់'; }
+      else { apiKeyInput.type = 'password'; btn.textContent = '👁️ បង្ហាញ'; }
+    }
+    function syncTitlePreview(val) {
+      state.customTitle = val.trim();
+      topTitleBox.textContent = state.customTitle || '✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)';
+    }
 
     videoFile.addEventListener('change', () => {
       const file = videoFile.files[0];
@@ -170,8 +109,6 @@
       previewVideo.src = URL.createObjectURL(file);
       previewVideo.play().catch(() => {});
     });
-
-    previewVideo.addEventListener('click', () => { previewVideo.paused ? previewVideo.play() : previewVideo.pause(); });
     previewVideo.addEventListener('timeupdate', () => {
       if (!previewVideo.duration) return;
       document.getElementById('seekSlider').value = (previewVideo.currentTime / previewVideo.duration) * 100;
@@ -181,9 +118,11 @@
     document.getElementById('seekSlider').addEventListener('input', (e) => {
       if (previewVideo.duration) previewVideo.currentTime = (e.target.value / 100) * previewVideo.duration;
     });
-
     function formatTime(sec) {
-      return `${Math.floor(sec/60).toString().padStart(2,'0')}:${Math.floor(sec%60).toString().padStart(2,'0')}`;
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60).toString().padStart(2, '0');
+      const s = Math.floor(sec % 60).toString().padStart(2, '0');
+      return h > 0 ? `${h}:${m}:${s}` : `${m}:${s}`;
     }
     function toggleLoop(el) { previewVideo.loop = !previewVideo.loop; el.classList.toggle('active', previewVideo.loop); }
     function togglePill(el, key) {
@@ -193,22 +132,23 @@
         state.blurMode = isOn ? 'blur' : 'off';
         blurBox.style.backdropFilter = isOn ? 'blur(8px)' : 'none';
         blurBox.style.background = isOn ? 'rgba(15, 23, 42, 0.55)' : 'transparent';
-      } else if (key === 'textOn') {
-        state.subtitleOn = isOn;
-        blurBox.style.opacity = isOn ? '1' : '0.15';
-      } else if (key === 'dubOn') { state.dubOn = isOn; }
+      } else if (key === 'textOn') { state.subtitleOn = isOn; blurBox.style.opacity = isOn ? '1' : '0.15'; }
+      else if (key === 'titleOn') { state.autoTitle = isOn; topTitleBox.style.display = isOn ? 'block' : 'none'; }
     }
 
     function openPanel(type, el) {
       if (el) { document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('active')); el.classList.add('active'); }
       const title = document.getElementById('drawerTitle');
       const content = document.getElementById('drawerContent');
-      if (type === 'speed') {
+      if (type === 'zoom') {
+        title.textContent = `🔍 បង្រួម/ពង្រីកវីដេអូក្នុងស៊ុម (${state.videoZoom}%)`;
+        content.innerHTML = `<input type="range" class="full-range" min="70" max="105" value="${state.videoZoom}" oninput="state.videoZoom = this.value; previewVideo.style.width = this.value + '%'; previewVideo.style.height = this.value + '%'; document.getElementById('drawerTitle').textContent = '🔍 បង្រួម/ពង្រីកវីដេអូក្នុងស៊ុម (' + this.value + '%)';" />`;
+      } else if (type === 'speed') {
         title.textContent = '1️⃣ ល្បឿននិយាយសំឡេងខ្មែរ';
         content.innerHTML = `<select onchange="state.speed = this.value"><option value="1.0">ធម្មតា (1.0x)</option><option value="1.1">លឿនបន្តិច (1.1x)</option><option value="1.2">លឿន (1.2x)</option><option value="0.9">យឺតបន្តិច (0.9x)</option></select>`;
       } else if (type === 'voice') {
         title.textContent = '2️⃣ ជ្រើសរើសសំឡេងបញ្ចូល (Khmer TTS)';
-        content.innerHTML = `<select onchange="state.voice = this.value"><option value="auto">ប្រុស + ស្រី អូតូ</option><option value="male">សំឡេងប្រុស (Piseth)</option><option value="female">សំឡេងស្រី (Sreymom)</option></select>`;
+        content.innerHTML = `<select onchange="state.voice = this.value"><option value="dual">ប្រុស + ស្រី អូតូ</option><option value="male">សំឡេងប្រុស (Piseth)</option><option value="female">សំឡេងស្រី (Sreymom)</option></select>`;
       } else if (type === 'subtitle') {
         title.textContent = '3️⃣ អក្សររត់បកប្រែភាសាខ្មែរ';
         content.innerHTML = `<select onchange="state.subtitleOn = (this.value==='on'); blurBox.style.opacity = state.subtitleOn?'1':'0.2';"><option value="on">បើកបង្ហាញអក្សរខ្មែរ</option><option value="off">បិទអក្សរខ្មែរ</option></select>`;
@@ -219,8 +159,8 @@
         title.textContent = '5️⃣ ទីតាំងកម្ពស់របារបិទព្រិល (' + state.blurY + '%)';
         content.innerHTML = `<input type="range" class="full-range" min="15" max="88" value="${state.blurY}" oninput="state.blurY = this.value; blurBox.style.top = this.value + '%'; document.getElementById('drawerTitle').textContent = '5️⃣ ទីតាំងកម្ពស់របារបិទព្រិល (' + this.value + '%)';" />`;
       } else {
-        title.textContent = '⚙️ ការកំណត់រហ័ស';
-        content.innerHTML = `<select onchange="state.voice = this.value"><option value="auto">សំឡេង៖ ប្រុស + ស្រី អូតូ</option><option value="male">សំឡេងប្រុស</option><option value="female">សំឡេងស្រី</option></select>`;
+        title.textContent = '⚙️ ចំណងជើងរឿង & ការកំណត់រហ័ស';
+        content.innerHTML = `<input type="text" class="drawer-input" value="${state.customTitle}" placeholder="ទុកទំនេរដើម្បីឱ្យ AI ដាក់ចំណងជើងស្វ័យប្រវត្តិ..." oninput="syncTitlePreview(this.value)" /><select onchange="state.voice = this.value"><option value="dual">សំឡេង៖ ប្រុស + ស្រី អូតូ</option><option value="male">សំឡេងប្រុស</option><option value="female">សំឡេងស្រី</option></select>`;
       }
     }
 
@@ -233,74 +173,85 @@
 
     async function startDubbing() {
       const file = videoFile.files[0];
-      const apiKey = apiKeyInput.value.trim();
+      const rawKeys = apiKeyInput.value.trim();
       if (!file) return alert('សូមជ្រើសរើសវីដេអូ (MP4) ជាមុនសិន!');
-      if (apiKey) localStorage.setItem('nice_dubber_api_key', apiKey);
+      if (rawKeys) localStorage.setItem('nice_dubber_api_key', rawKeys);
 
+      const keysArray = rawKeys.split(',').map(k => k.trim()).filter(Boolean);
       const startBtn = document.getElementById('startBtn');
       const progressBox = document.getElementById('progressBox');
       const progressFill = document.getElementById('progressFill');
       const progressPercent = document.getElementById('progressPercent');
       const progressLabel = document.getElementById('progressLabel');
       const statusMsg = document.getElementById('statusMsg');
+      const actionBtns = document.getElementById('actionBtns');
       const downloadBtn = document.getElementById('downloadBtn');
 
       startBtn.disabled = true;
       progressBox.style.display = 'block';
-      downloadBtn.style.display = 'none';
+      actionBtns.style.display = 'none';
       statusMsg.className = 'status-msg';
-      progressFill.style.width = '15%';
-      progressPercent.textContent = '15%';
+      progressFill.style.width = '5%';
+      progressPercent.textContent = '5%';
       progressLabel.textContent = 'កំពុងបញ្ជូនវីដេអូទៅ Server...';
-      statusMsg.textContent = 'កំពុងដំណើរការបកប្រែ និងសំយោគសំឡេងខ្មែរ...';
+      statusMsg.textContent = 'សូមរង់ចាំបន្តិច (ប្រព័ន្ធនឹងប្តូរ Key អូតូបើអស់កូតា)...';
 
       const formData = new FormData();
       formData.append('video', file);
-      formData.append('apiKey', apiKey);
-      formData.append('voice', state.voice);
-      formData.append('speed', state.speed);
-      formData.append('blurMode', state.blurMode);
-      formData.append('blurY', state.blurY);
-      formData.append('subtitleOn', state.subtitleOn ? 'true' : 'false');
-
-      let fakePct = 15;
-      const timer = setInterval(() => {
-        if (fakePct < 88) {
-          fakePct += 3;
-          progressFill.style.width = fakePct + '%';
-          progressPercent.textContent = fakePct + '%';
-          if (fakePct >= 40 && fakePct < 70) progressLabel.textContent = 'កំពុងបកប្រែជាភាសាខ្មែរ...';
-          if (fakePct >= 70) progressLabel.textContent = 'កំពុងកាត់តវីដេអូ 9:16 និងបញ្ចូលសំឡេង...';
-        }
-      }, 1500);
+      formData.append('apiKeys', JSON.stringify(keysArray));
+      formData.append('customTitle', state.customTitle);
+      formData.append('autoTitle', state.autoTitle ? 'true' : 'false');
+      formData.append('videoZoom', (parseFloat(state.videoZoom) / 100).toFixed(2));
+      formData.append('voiceMode', state.voice);
+      formData.append('speedFactor', state.speed);
+      formData.append('autoBlur', state.blurMode !== 'off' ? 'true' : 'false');
+      formData.append('blurPos', (parseFloat(state.blurY) / 100).toFixed(2));
+      formData.append('burnSub', state.subtitleOn ? 'true' : 'false');
 
       try {
         const res = await fetch('/api/dub', { method: 'POST', body: formData });
-        clearInterval(timer);
         const data = await res.json();
-        if (!res.ok || data.error) throw new Error(data.error || 'មានបញ្ហាក្នុងការបកប្រែវីដេអូ');
+        if (!data.success || !data.jobId) throw new Error(data.error || 'មិនអាចចាប់ផ្តើមដំណើរការបានទេ');
 
-        progressFill.style.width = '100%';
-        progressPercent.textContent = '100%';
-        progressLabel.textContent = '✅ រួចរាល់ 100%!';
-        statusMsg.textContent = 'បកប្រែ និងបញ្ចូលសំឡេងខ្មែរបានជោគជ័យ!';
+        const poll = setInterval(async () => {
+          try {
+            const stRes = await fetch('/api/status/' + data.jobId);
+            const st = await stRes.json();
+            const pct = st.progress || 15;
+            progressFill.style.width = pct + '%';
+            progressPercent.textContent = pct + '%';
+            if (st.step) progressLabel.textContent = st.step;
+            if (st.detectedTitle) topTitleBox.textContent = st.detectedTitle;
 
-        const outputUrl = data.videoUrl || data.downloadUrl || data.url;
-        if (outputUrl) {
-          previewVideo.src = outputUrl;
-          previewVideo.play().catch(() => {});
-          downloadBtn.href = outputUrl;
-          downloadBtn.style.display = 'block';
-        }
+            if (st.status === 'done') {
+              clearInterval(poll);
+              startBtn.disabled = false;
+              progressFill.style.width = '100%';
+              progressPercent.textContent = '100%';
+              statusMsg.textContent = '✅ បកប្រែ និងបញ្ចូលសំឡេងខ្មែររួចរាល់ 100%!';
+              if (st.downloadUrl) {
+                previewVideo.src = st.downloadUrl;
+                previewVideo.play().catch(() => {});
+                downloadBtn.href = st.downloadUrl;
+                actionBtns.style.display = 'flex';
+              }
+            } else if (st.status === 'error') {
+              clearInterval(poll);
+              startBtn.disabled = false;
+              progressLabel.textContent = '❌ បរាជ័យ';
+              statusMsg.className = 'status-msg error';
+              statusMsg.textContent = 'Error: ' + (st.error || 'មានបញ្ហាកើតឡើង');
+            }
+          } catch (e) {}
+        }, 2500);
       } catch (err) {
-        clearInterval(timer);
+        startBtn.disabled = false;
         progressLabel.textContent = '❌ បរាជ័យ';
         statusMsg.className = 'status-msg error';
         statusMsg.textContent = 'Error: ' + err.message;
-      } finally {
-        startBtn.disabled = false;
       }
     }
   </script>
 </body>
-</html>
+        </html>
+          
