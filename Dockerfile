@@ -5,7 +5,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-pip \
     fontconfig \
-    fonts-khmer \
     fonts-noto-core \
     fonts-noto-ui-core \
     fonts-noto-extra \
