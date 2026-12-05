@@ -19,14 +19,24 @@
     .header h1 { font-size: 1.12rem; color: var(--neon-cyan); display: flex; align-items: center; gap: 5px; }
     .install-apk-btn { background: linear-gradient(135deg, #00c896, #008f6b); color: #fff; border: none; border-radius: 10px; padding: 6px 10px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
     .input-group { margin-bottom: 9px; }
-    .input-label { font-size: 0.82rem; font-weight: 600; color: #cde2df; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
-    .key-badge { background: rgba(34, 243, 200, 0.15); color: var(--neon-cyan); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; }
-    .file-box, .key-wrapper { width: 100%; background: var(--card-bg); border: 1px solid #253652; border-radius: 12px; padding: 8px 10px; color: #fff; display: flex; align-items: center; gap: 8px; }
-    .file-box { cursor: pointer; }
+    .input-label { font-size: 0.82rem; font-weight: 600; color: #cde2df; margin-bottom: 5px; display: flex; justify-content: space-between; align-items: center; }
+    .key-badge { background: rgba(34, 243, 200, 0.15); color: var(--neon-cyan); padding: 2px 8px; border-radius: 6px; font-size: 0.72rem; }
+    .file-box { width: 100%; background: var(--card-bg); border: 1px solid #253652; border-radius: 12px; padding: 8px 10px; color: #fff; display: flex; align-items: center; gap: 8px; cursor: pointer; }
     .file-btn { background: #e2e8f0; color: #0f172a; font-weight: 700; padding: 5px 9px; border-radius: 7px; font-size: 0.78rem; white-space: nowrap; }
     .file-name { color: var(--text-muted); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .key-input { flex: 1; background: transparent; border: none; color: #fff; font-size: 0.86rem; outline: none; }
-    .eye-btn { background: #1d2b44; border: 1px solid #30466b; color: #cde2df; border-radius: 7px; padding: 4px 8px; font-size: 0.75rem; cursor: pointer; white-space: nowrap; }
+
+    /* ប្រអប់ API Key ដាច់ដោយឡែក */
+    .keys-list { display: flex; flex-direction: column; gap: 6px; }
+    .key-row { width: 100%; background: var(--card-bg); border: 1px solid #253652; border-radius: 11px; padding: 6px 8px; display: flex; align-items: center; gap: 5px; }
+    .key-num { background: #1d2b44; color: var(--neon-cyan); font-size: 0.72rem; font-weight: 700; padding: 4px 7px; border-radius: 6px; white-space: nowrap; }
+    .key-input { flex: 1; min-width: 0; background: transparent; border: none; color: #fff; font-size: 0.82rem; outline: none; }
+    .mini-btn { background: #1d2b44; border: 1px solid #30466b; color: #e2e8f0; border-radius: 7px; padding: 4px 7px; font-size: 0.72rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .mini-btn.paste { border-color: rgba(34, 243, 200, 0.45); color: var(--neon-cyan); }
+    .mini-btn.del { border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+    .key-actions-bar { display: flex; gap: 6px; margin-top: 6px; }
+    .add-key-btn { flex: 1; background: #162236; border: 1px dashed rgba(34, 243, 200, 0.5); color: var(--neon-cyan); border-radius: 9px; padding: 6px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .eye-all-btn { background: #1d2b44; border: 1px solid #30466b; color: #cde2df; border-radius: 9px; padding: 6px 10px; font-size: 0.76rem; cursor: pointer; }
+
     .studio-frame { width: 100%; background: #0a101b; border: 1.5px solid var(--border-dim); border-radius: 20px; padding: 8px; margin: 10px 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 7px; overflow: hidden; }
     .left-dock { display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .dock-item { width: 52px; height: 48px; border-radius: 13px; background: #111b2b; border: 1.5px solid #263954; color: #a9c4d4; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: 0.2s; user-select: none; }
@@ -83,11 +93,12 @@
     <div class="input-group">
       <label class="input-label">
         <span>២. Gemini API Key (លាក់សុវត្ថិភាព)</span>
-        <span class="key-badge" id="keyCountBadge">0 Key</span>
+        <span class="key-badge" id="keyCountBadge">0 Key ត្រៀមរួច</span>
       </label>
-      <div class="key-wrapper">
-        <input type="password" id="apiKeyInput" class="key-input" placeholder="បញ្ចូល Key ច្រើនផ្តាច់ដោយក្បៀស (,)" oninput="updateKeyCount()" />
-        <button type="button" class="eye-btn" id="toggleKeyBtn" onclick="toggleKeyVisibility()">👁️ បង្ហាញ</button>
+      <div class="keys-list" id="keysList"></div>
+      <div class="key-actions-bar">
+        <button type="button" class="add-key-btn" onclick="addKeySlot()">➕ បន្ថែមប្រអប់ Key ថ្មី</button>
+        <button type="button" class="eye-all-btn" id="toggleAllKeysBtn" onclick="toggleAllKeysVisibility()">👁️ បង្ហាញទាំងអស់</button>
       </div>
     </div>
 
@@ -158,21 +169,79 @@
     const previewVideo = document.getElementById('previewVideo');
     const blurBox = document.getElementById('blurBoxPreview');
     const topTitleBox = document.getElementById('topTitlePreview');
-    const apiKeyInput = document.getElementById('apiKeyInput');
+    const keysListEl = document.getElementById('keysList');
+    let keysVisible = false;
 
-    const savedKey = localStorage.getItem('nice_dubber_api_key');
-    if (savedKey) apiKeyInput.value = savedKey;
-    updateKeyCount();
+    // ផ្ទុក Key ដែលបានរក្សាទុកពីមុន ឬបង្កើតប្រអប់ ២ ជាលំនាំដើម
+    let storedKeys = [];
+    try {
+      const rawSaved = localStorage.getItem('nice_dubber_api_key') || '';
+      storedKeys = rawSaved.split(',').map(k => k.trim()).filter(Boolean);
+    } catch (e) {}
+    if (storedKeys.length === 0) storedKeys = ['', ''];
 
-    function updateKeyCount() {
-      const keys = apiKeyInput.value.split(',').map(k => k.trim()).filter(Boolean);
-      document.getElementById('keyCountBadge').textContent = `${keys.length} Key ត្រៀមរួច`;
+    function renderKeySlots() {
+      keysListEl.innerHTML = '';
+      storedKeys.forEach((val, idx) => {
+        const row = document.createElement('div');
+        row.className = 'key-row';
+        row.innerHTML = `
+          <span class="key-num">Key ${idx + 1}</span>
+          <input type="${keysVisible ? 'text' : 'password'}" class="key-input" placeholder="បិទភ្ជាប់ AIzaSy... ទីនេះ" value="${val}" oninput="updateKeyVal(${idx}, this.value)" />
+          <button type="button" class="mini-btn paste" onclick="pasteToKeySlot(${idx})">📋 Paste</button>
+          <button type="button" class="mini-btn del" onclick="removeKeySlot(${idx})">🗑️ លុប</button>
+        `;
+        keysListEl.appendChild(row);
+      });
+      saveAndCountKeys();
     }
-    function toggleKeyVisibility() {
-      const btn = document.getElementById('toggleKeyBtn');
-      if (apiKeyInput.type === 'password') { apiKeyInput.type = 'text'; btn.textContent = '🙈 លាក់'; }
-      else { apiKeyInput.type = 'password'; btn.textContent = '👁️ បង្ហាញ'; }
+
+    function updateKeyVal(idx, val) {
+      storedKeys[idx] = val.replace(/\s+/g, '').trim();
+      saveAndCountKeys();
     }
+
+    async function pasteToKeySlot(idx) {
+      try {
+        const clipText = await navigator.clipboard.readText();
+        if (!clipText || !clipText.trim()) return alert('មិនមានអក្សរនៅក្នុង Clipboard ទេ សូម Copy កូដ API Key ជាមុនសិន!');
+        const cleanKey = clipText.replace(/[\s,]+/g, '').trim();
+        storedKeys[idx] = cleanKey;
+        renderKeySlots();
+      } catch (e) {
+        const inputEl = keysListEl.querySelectorAll('.key-input')[idx];
+        if (inputEl) { inputEl.focus(); alert('សូមចុចឱ្យជាប់ក្នុងប្រអប់ Key ' + (idx + 1) + ' រួចចុច Paste!'); }
+      }
+    }
+
+    function removeKeySlot(idx) {
+      if (storedKeys.length <= 1) {
+        storedKeys[0] = '';
+      } else {
+        storedKeys.splice(idx, 1);
+      }
+      renderKeySlots();
+    }
+
+    function addKeySlot() {
+      storedKeys.push('');
+      renderKeySlots();
+    }
+
+    function toggleAllKeysVisibility() {
+      keysVisible = !keysVisible;
+      document.getElementById('toggleAllKeysBtn').textContent = keysVisible ? '🙈 លាក់ទាំងអស់' : '👁️ បង្ហាញទាំងអស់';
+      renderKeySlots();
+    }
+
+    function saveAndCountKeys() {
+      const valid = storedKeys.map(k => k.trim()).filter(Boolean);
+      localStorage.setItem('nice_dubber_api_key', valid.join(','));
+      document.getElementById('keyCountBadge').textContent = `${valid.length} Key ត្រៀមរួច`;
+    }
+
+    renderKeySlots();
+
     function syncTitlePreview(val) {
       state.customTitle = val.trim();
       topTitleBox.textContent = state.customTitle || '✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)';
@@ -250,11 +319,10 @@
 
     async function startDubbing() {
       const file = videoFile.files[0];
-      const rawKeys = apiKeyInput.value.trim();
+      const keysArray = storedKeys.map(k => k.trim()).filter(Boolean);
       if (!file) return alert('សូមជ្រើសរើសវីដេអូ (MP4) ជាមុនសិន!');
-      if (rawKeys) localStorage.setItem('nice_dubber_api_key', rawKeys);
+      if (keysArray.length === 0) return alert('សូមបញ្ចូល Gemini API Key យ៉ាងតិច ១ គ្រាប់ជាមុនសិន!');
 
-      const keysArray = rawKeys.split(',').map(k => k.trim()).filter(Boolean);
       const startBtn = document.getElementById('startBtn');
       const progressBox = document.getElementById('progressBox');
       const progressFill = document.getElementById('progressFill');
@@ -271,7 +339,7 @@
       progressFill.style.width = '5%';
       progressPercent.textContent = '5%';
       progressLabel.textContent = 'កំពុងបញ្ជូនវីដេអូទៅ Server...';
-      statusMsg.textContent = 'សូមរង់ចាំបន្តិច (ប្រព័ន្ធនឹងប្តូរ Key អូតូបើអស់កូតា)...';
+      statusMsg.textContent = `សូមរង់ចាំបន្តិច (មាន ${keysArray.length} Key ត្រៀមប្តូរអូតូ)...`;
 
       const formData = new FormData();
       formData.append('video', file);
