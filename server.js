@@ -117,6 +117,39 @@ function splitShortCues(cues) {
   return result;
 }
 
+// បង្រួមប្រអប់ព្រិលដែលមានទីតាំងប្រហាក់ប្រហែលគ្នាចូលគ្នា ដើម្បីកាត់បន្ថយ FFmpeg split/overlay កុំឱ្យអស់ RAM
+function groupBlurBoxes(boxes) {
+  const groups = [];
+  for (const b of boxes) {
+    const found = groups.find(g =>
+      Math.abs(g.px - b.px) <= 35 &&
+      Math.abs(g.py - b.py) <= 35 &&
+      Math.abs(g.pw - b.pw) <= 50 &&
+      Math.abs(g.ph - b.ph) <= 35
+    );
+    if (found) {
+      const minX = Math.min(found.px, b.px);
+      const minY = Math.min(found.py, b.py);
+      const maxX = Math.max(found.px + found.pw, b.px + b.pw);
+      const maxY = Math.max(found.py + found.ph, b.py + b.ph);
+      found.px = minX;
+      found.py = minY;
+      found.pw = maxX - minX;
+      found.ph = maxY - minY;
+      found.intervals.push({ st: b.st, en: b.en });
+    } else {
+      groups.push({
+        px: b.px,
+        py: b.py,
+        pw: b.pw,
+        ph: b.ph,
+        intervals: [{ st: b.st, en: b.en }]
+      });
+    }
+  }
+  return groups.slice(0, 8); // កំណត់អតិបរមាត្រឹម 8 ស្រទាប់ដើម្បីការពារ RAM 512MB
+}
+
 async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
   const cleanText = text.replace(/\[.*?\]/g, '').replace(/["'*#]/g, '').trim();
   if (!cleanText) return false;
@@ -222,7 +255,7 @@ async function processJob(jobId, inputPath, config) {
     await execFileAsync('ffmpeg', [
       '-y', '-threads', '1', '-i', inputPath,
       '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640',
-      '-r', '4', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '32',
+      '-r', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '34',
       '-ac', '1', '-ar', '16000', '-b:a', '32k', scanVideoPath
     ], { timeout: 300000 });
 
@@ -301,7 +334,6 @@ async function processJob(jobId, inputPath, config) {
     jobs[jobId].progress = 88;
     jobs[jobId].step = 'កំពុងបិទព្រិលជិតឈឹង និងដាក់អក្សរខ្មែរធំច្បាស់ពីលើ...';
 
-    // ដំឡើងទំហំអក្សរខ្មែរ KhmerBox ទៅ 44px (ធំជាងអក្សរចិនដើម) និងមានស៊ុមខ្មៅដិតច្បាស់
     const assFilePath = path.join(workDir, 'subtitles.ass');
     let assScript = `[Script Info]
 ScriptType: v4.00+
@@ -325,7 +357,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       assScript += `Dialogue: 1,0:00:00.00,2:00:00.00,TopTitle,,0,0,0,,{\\fnNoto Sans Khmer}${safeTitle}\n`;
     }
 
-    // ពង្រីកប្រអប់ព្រិលឱ្យធំជាងតួអក្សរចិនទាំង ៤ ជ្រុង ដើម្បីកុំឱ្យលៀនក្បាល ឬគែមអក្សរចិនចេញមកក្រៅ
     const blurBoxes = [];
     for (const c of cues) {
       const st = Math.max(0, Number(c.start) || 0);
@@ -337,7 +368,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const rawW = Number(box[2]);
       const rawH = Number(box[3]);
 
-      // បើជាជួរអក្សរផ្ដេក (w > 0.30) ពង្រីកទទឹងឱ្យបានយ៉ាងតិច 88% នៅកណ្តាល ដើម្បីបាំងជួរអក្សរវែងៗជិតឈឹង
       let bx, bw;
       if (rawW > 0.30) {
         bw = Math.min(0.94, Math.max(0.88, rawW + 0.18));
@@ -347,11 +377,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         bw = Math.min(0.96 - bx, rawW + 0.06);
       }
 
-      // រំកិលឡើងលើ 2.5% និងបង្កើនកម្ពស់ 4.5% ដើម្បីគ្របក្បាល និងជើងអក្សរចិនជិតឈឹង
       const by = Math.max(0.05, Math.min(0.90, rawY - 0.025));
       const bh = Math.max(0.085, Math.min(0.95 - by, rawH + 0.045));
 
-      blurBoxes.push({ st, en, bx, by, bw, bh });
+      const px = Math.round(bx * 720);
+      const py = Math.round(by * 1280);
+      const pw = Math.max(32, Math.round(bw * 720));
+      const ph = Math.max(32, Math.round(bh * 1280));
+
+      blurBoxes.push({ st, en, px, py, pw, ph });
 
       if (config.burnSub && c.khmer) {
         const cleanLine = c.khmer.replace(/[\r\n{}]/g, ' ').trim();
@@ -370,20 +404,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     let filterComplex = `[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`;
 
+    // បង្រួមប្រអប់ព្រិលដែលមានទីតាំងដូចគ្នាចូលគ្នា ដើម្បីប្រើ split/overlay តិចបំផុត (សន្សំ RAM 80%)
     if (config.autoBlur && blurBoxes.length > 0) {
-      const maxOverlays = blurBoxes.slice(0, 45);
+      const groupedOverlays = groupBlurBoxes(blurBoxes);
       let currentLabel = 'v0';
       filterComplex += `[${currentLabel}];`;
 
-      maxOverlays.forEach((b, idx) => {
-        const px = Math.round(b.bx * 720);
-        const py = Math.round(b.by * 1280);
-        const pw = Math.max(32, Math.round(b.bw * 720));
-        const ph = Math.max(32, Math.round(b.bh * 1280));
+      groupedOverlays.forEach((g, idx) => {
         const nextLabel = `v${idx + 1}`;
+        const enableExpr = g.intervals
+          .map(iv => `between(t,${iv.st.toFixed(2)},${iv.en.toFixed(2)})`)
+          .join('+');
         filterComplex += `[${currentLabel}]split[base${idx}][crop${idx}];` +
-          `[crop${idx}]crop=${pw}:${ph}:${px}:${py},boxblur=24:6[blur${idx}];` +
-          `[base${idx}][blur${idx}]overlay=${px}:${py}:enable='between(t,${b.st.toFixed(2)},${b.en.toFixed(2)})'[${nextLabel}];`;
+          `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=20:4[blur${idx}];` +
+          `[base${idx}][blur${idx}]overlay=${g.px}:${g.py}:enable='${enableExpr}'[${nextLabel}];`;
         currentLabel = nextLabel;
       });
 
@@ -427,4 +461,4 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log(`Nice Dubber Pro running on port ${PORT}`));
-              
+  
