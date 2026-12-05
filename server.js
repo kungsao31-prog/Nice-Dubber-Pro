@@ -45,7 +45,10 @@ app.get('/api/download/:filename', (req, res) => {
 });
 
 async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') {
-  const validKeys = (Array.isArray(apiKeys) ? apiKeys : [apiKeys]).map(k => (k || '').trim()).filter(Boolean);
+  const validKeys = (Array.isArray(apiKeys) ? apiKeys : [apiKeys])
+    .flatMap(k => String(k || '').split(','))
+    .map(k => k.trim())
+    .filter(Boolean);
   if (validKeys.length === 0 && process.env.GEMINI_API_KEY) validKeys.push(process.env.GEMINI_API_KEY.trim());
   if (validKeys.length === 0) throw new Error('សូមបញ្ចូល Gemini API Key ជាមុនសិន!');
 
@@ -77,6 +80,41 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
     }
   }
   throw new Error(lastError);
+}
+
+// កាត់ឃ្លាខ្មែរឱ្យខ្លីៗត្រឹម ១-២ ជួរ (អតិបរមា ~42 តួអក្សរក្នុង 1 ឃ្លា) កុំឱ្យវែងបាំងមុខតួអង្គ
+function splitLongKhmerBlocks(blocks) {
+  const result = [];
+  let newIdx = 1;
+  for (const b of blocks) {
+    const genderTagMatch = b.dialogue.match(/(\[F\]|\[M\])/i);
+    const genderTag = genderTagMatch ? genderTagMatch[0].toUpperCase() + ' ' : '';
+    const cleanText = b.dialogue.replace(/\[F\]|\[M\]/gi, '').replace(/\s+/g, ' ').trim();
+    if (!cleanText) continue;
+
+    if (cleanText.length <= 44) {
+      result.push({ idx: newIdx++, startSec: b.startSec, endSec: b.endSec, dialogue: genderTag + cleanText });
+      continue;
+    }
+
+    const mid = Math.floor(cleanText.length / 2);
+    let splitIdx = cleanText.indexOf(' ', mid);
+    if (splitIdx === -1 || splitIdx > cleanText.length - 6) {
+      splitIdx = cleanText.lastIndexOf(' ', mid);
+    }
+
+    if (splitIdx > 8) {
+      const p1 = cleanText.slice(0, splitIdx).trim();
+      const p2 = cleanText.slice(splitIdx + 1).trim();
+      const dur = Math.max(0.8, b.endSec - b.startSec);
+      const midSec = b.startSec + dur * (p1.length / cleanText.length);
+      result.push({ idx: newIdx++, startSec: b.startSec, endSec: midSec, dialogue: genderTag + p1 });
+      result.push({ idx: newIdx++, startSec: midSec, endSec: b.endSec, dialogue: genderTag + p2 });
+    } else {
+      result.push({ idx: newIdx++, startSec: b.startSec, endSec: b.endSec, dialogue: genderTag + cleanText });
+    }
+  }
+  return result;
 }
 
 async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
@@ -130,7 +168,8 @@ async function mergeAudioClipsLowRam(workDir, ttsClips, origAudioPath) {
     currentMerged = nextMerged;
   }
   return currentMerged;
-                      }
+}
+
 function parseSrtTimeToSec(tStr) {
   const m = tStr.match(/(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/);
   return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000 : 0;
@@ -155,7 +194,7 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
       autoTitle: req.body.autoTitle !== 'false',
       videoZoom: Math.min(1.2, Math.max(0.65, parseFloat(req.body.videoZoom || '0.92'))),
       autoBlur: req.body.autoBlur !== 'false',
-      blurPos: parseFloat(req.body.blurPos || '0.74'),
+      blurPos: Math.min(0.82, Math.max(0.55, parseFloat(req.body.blurPos || '0.72'))),
       burnSub: req.body.burnSub !== 'false',
       voiceMode: req.body.voiceMode || 'dual',
       speedFactor: req.body.speedFactor || '1.0',
@@ -201,9 +240,11 @@ async function processJob(jobId, inputPath, config) {
       const titleInstruction = (cIdx === 0 && config.autoTitle && !detectedTitle)
         ? `នៅបន្ទាត់ដំបូងបំផុត សូមសរសេរចំណងជើងរឿងខ្លីទាក់ទាញជាភាសាខ្មែរក្នុងទម្រង់៖ TITLE: [ចំណងជើងរឿង]\nបន្ទាប់មកសរសេរទម្រង់ SRT។\n`
         : '';
-      const prompt = `${titleInstruction}ស្តាប់សំឡេងក្នុងឯកសារនេះ រួចបកប្រែការសន្ទនាទាំងអស់ទៅជាភាសាខ្មែរត្រឹមត្រូវតាមអក្ខរាវិរុទ្ធ (មានស្រះ និងជើងពេញលេញ) ក្នុងទម្រង់ SRT។
-សម្គាល់ភេទអ្នកនិយាយនៅខាងមុខអត្ថបទនីមួយៗដោយប្រើ [F] សម្រាប់ស្រី ឬ [M] សម្រាប់ប្រុស។
-ផ្តល់តែទម្រង់ SRT ប៉ុណ្ណោះ កុំសរសេរពាក្យពន្យល់ផ្សេងទៀត។`;
+      const prompt = `${titleInstruction}ស្តាប់សំឡេងក្នុងឯកសារនេះ រួចបកប្រែការសន្ទនាទាំងអស់ទៅជាភាសាខ្មែរធម្មជាតិ ត្រឹមត្រូវតាមអក្ខរាវិរុទ្ធក្នុងទម្រង់ SRT។
+លក្ខខណ្ឌសំខាន់ៗ៖
+1. កាត់ឃ្លានីមួយៗឱ្យខ្លីត្រឹម ១ ទៅ ២ ជួរ (អតិបរមា ៤០ តួអក្សរក្នុង ១ ឃ្លា) ហាមសរសេរឃ្លាវែងៗ ៣-៤ ជួរជាប់គ្នា។
+2. សម្គាល់ភេទអ្នកនិយាយនៅខាងមុខអត្ថបទនីមួយៗដោយប្រើ [F] សម្រាប់ស្រី ឬ [M] សម្រាប់ប្រុស។
+3. ផ្តល់តែទម្រង់ SRT ប៉ុណ្ណោះ កុំសរសេរពាក្យពន្យល់ផ្សេងទៀត។`;
 
       const rawText = await callGeminiWithFallback([{ text: prompt }, { inlineData: { mimeType: 'audio/mp3', data: chunkBase64 } }], config.apiKeys, config.model);
       let cleanText = rawText.replace(/```srt|```/g, '').trim();
@@ -228,6 +269,7 @@ async function processJob(jobId, inputPath, config) {
     }
 
     if (combinedBlocks.length === 0) throw new Error('មិនអាចបកប្រែសំឡេងបានទេ សូមពិនិត្យ API Key ឬសាកល្បងម្តងទៀត!');
+    combinedBlocks = splitLongKhmerBlocks(combinedBlocks);
     jobs[jobId].detectedTitle = detectedTitle;
 
     jobs[jobId].progress = 60;
@@ -248,15 +290,15 @@ async function processJob(jobId, inputPath, config) {
     const finalAudioPath = await mergeAudioClipsLowRam(workDir, ttsClips, audioPath);
 
     jobs[jobId].progress = 88;
-    jobs[jobId].step = 'កំពុងផលិតវីដេអូ 9:16 តម្រៀបអក្សរខ្មែរពេញលេញ និងបិទព្រិលចំតួអក្សរ...';
+    jobs[jobId].step = 'កំពុងផលិតវីដេអូ 9:16 បិទព្រិលអក្សរចិនជិតឈឹង និងបញ្ចូលអក្សរខ្មែរ...';
 
-    // បង្កើតឯកសារ ASS ជាមួយ Font Khmer OS / Noto Sans Khmer និង Shaping=1 ដើម្បីកុំឱ្យដាច់ស្រះនិងជើង
     const assFilePath = path.join(workDir, 'subtitles.ass');
-    const marginV = Math.max(80, Math.round((1.0 - config.blurPos) * 1280) - 25);
+    const marginV = Math.max(90, Math.round((1.0 - (config.blurPos + 0.08)) * 1280));
     let assScript = `[Script Info]
 ScriptType: v4.00+
 PlayResX: 720
 PlayResY: 1280
+WrapStyle: 2
 ScaledBorderAndShadow: yes
 Shaping: 1
 
@@ -294,16 +336,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       ? `[0:v]scale=${innerW}:${innerH}:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:#070b12`
       : `[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:#070b12,scale=${innerW}:${innerH},crop=720:1280:(iw-720)/2:(ih-1280)/2`;
 
-    // បិទព្រិលចំតែទំហំអក្សរបរទេស (កម្ពស់ស្តើង 0.065 និងទទឹង 0.64 នៅកណ្តាល) ហើយបង្ហាញតែពេលមានឃ្លានិយាយ
-    if (config.autoBlur && combinedBlocks.length > 0) {
-      const enableExpr = combinedBlocks
-        .map(b => `between(t,${b.startSec.toFixed(2)},${b.endSec.toFixed(2)})`)
-        .join('+');
-      const blurW = 'iw*0.64';
-      const blurH = 'ih*0.065';
-      const blurX = '(iw-iw*0.64)/2';
-      const blurY = `ih*${config.blurPos}`;
-      filterComplex += `,split[base][blursrc];[blursrc]crop=${blurW}:${blurH}:${blurX}:${blurY},boxblur=12:4[blurred];[base][blurred]overlay=(W-w)/2:H*${config.blurPos}:enable='${enableExpr}'`;
+    // បិទព្រិលជិតឈឹង ៣ កន្លែង៖ ខាងក្រោម (បិទជាប់រហូត), ខាងលើ (បិទកូដរឿង), និងចំហៀងឆ្វេង (0-10 វិនាទីដំបូង)
+    if (config.autoBlur) {
+      filterComplex += `,split=4[base][b1][b2][b3];` +
+        `[b1]crop=iw*0.94:ih*0.16:iw*0.03:ih*${config.blurPos},boxblur=22:5[blurBottom];` +
+        `[b2]crop=iw*0.88:ih*0.08:iw*0.06:ih*0.22,boxblur=18:5[blurTop];` +
+        `[b3]crop=iw*0.14:ih*0.36:iw*0.03:ih*0.32,boxblur=18:5[blurLeft];` +
+        `[base][blurBottom]overlay=W*0.03:H*${config.blurPos}[v1];` +
+        `[v1][blurTop]overlay=W*0.06:H*0.22[v2];` +
+        `[v2][blurLeft]overlay=W*0.03:H*0.32:enable='between(t,0,10)'`;
     }
 
     const escapedAss = assFilePath.replace(/\\/g, '/').replace(/:/g, '\\:');
@@ -342,4 +383,4 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log(`Nice Dubber Pro running on port ${PORT}`));
-          
+                                                           
