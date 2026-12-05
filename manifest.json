@@ -1,16 +1,19 @@
 {
-  "name": "Nice One Dubber Pro 9:16",
+  "name": "Nice One Dubber Pro",
   "short_name": "Nice Dubber",
-  "start_url": "/",
+  "description": "កម្មវិធីបកប្រែ និងបញ្ចូលសំឡេងខ្មែរ 9:16 AI Studio",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#070b12",
   "theme_color": "#070b12",
-  "orientation": "portrait",
   "icons": [
     {
-      "src": "https://cdn-icons-png.flaticon.com/512/3074/3074767.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
