@@ -16,8 +16,10 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
 const publicDir = path.join(__dirname, 'public');
 const workRoot = path.join(__dirname, 'dub_files');
+const jobsDir = path.join(workRoot, 'jobs_state');
 if (!fs.existsSync(publicDir)) fs.mkdirSync(publicDir, { recursive: true });
 if (!fs.existsSync(workRoot)) fs.mkdirSync(workRoot, { recursive: true });
+if (!fs.existsSync(jobsDir)) fs.mkdirSync(jobsDir, { recursive: true });
 
 app.use(express.static(publicDir));
 app.use('/dub_files', express.static(workRoot));
@@ -28,10 +30,30 @@ const upload = multer({
 });
 
 const jobs = {};
-const VALID_MODELS = ['gemini-2.5-flash', 'gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
+const VALID_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+
+function saveJob(jobId, data) {
+  jobs[jobId] = data;
+  try {
+    fs.writeFileSync(path.join(jobsDir, `${jobId}.json`), JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadJob(jobId) {
+  if (jobs[jobId]) return jobs[jobId];
+  try {
+    const p = path.join(jobsDir, `${jobId}.json`);
+    if (fs.existsSync(p)) {
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+      jobs[jobId] = parsed;
+      return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
 
 function sanitizeModel(m) {
-  if (!m || m.includes('2.0')) return 'gemini-2.5-flash';
+  if (!m || m.includes('2.0')) return 'gemini-3.8-flash';
   return m;
 }
 
@@ -147,7 +169,7 @@ function groupBlurBoxes(boxes) {
       });
     }
   }
-  return groups.slice(0, 8); // កំណត់អតិបរមាត្រឹម 8 ស្រទាប់ដើម្បីការពារ RAM 512MB
+  return groups.slice(0, 6); // កំណត់អតិបរមាត្រឹម 6 ស្រទាប់ដើម្បីការពារ RAM 512MB
 }
 
 async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
@@ -179,7 +201,7 @@ async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
 }
 
 async function mergeAudioClipsLowRam(workDir, ttsClips, origAudioPath) {
-  const BATCH_SIZE = 10;
+  const BATCH_SIZE = 8;
   let currentMerged = origAudioPath;
   for (let i = 0; i < ttsClips.length; i += BATCH_SIZE) {
     const batch = ttsClips.slice(i, i + BATCH_SIZE);
@@ -209,7 +231,7 @@ function formatSecToAssTime(sec) {
   const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
   const secs = Math.floor(s % 60).toString().padStart(2, '0');
   const cs = Math.floor((s - Math.floor(s)) * 100).toString().padStart(2, '0');
-  return `${h}:${m}:${s}.${cs}`;
+  return `${h}:${m}:${secs}.${cs}`;
 }
 
 app.post('/api/dub', upload.single('video'), async (req, res) => {
@@ -230,7 +252,15 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
       apiKeys: parsedKeys,
       model: sanitizeModel(req.body.model)
     };
-    jobs[jobId] = { status: 'processing', progress: 8, step: 'កំពុងរៀបចំវីដេអូ...', srt: '', downloadUrl: '', detectedTitle: config.customTitle, error: '' };
+    saveJob(jobId, {
+      status: 'processing',
+      progress: 8,
+      step: 'កំពុងរៀបចំវីដេអូ...',
+      srt: '',
+      downloadUrl: '',
+      detectedTitle: config.customTitle,
+      error: ''
+    });
     res.json({ success: true, jobId });
     processJob(jobId, req.file.path, config);
   } catch (err) {
@@ -239,8 +269,13 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
 });
 
 app.get('/api/status/:id', (req, res) => {
-  const job = jobs[req.params.id];
-  if (!job) return res.json({ status: 'error', error: 'រកមិនឃើញកិច្ចការនេះទេ' });
+  const job = loadJob(req.params.id);
+  if (!job) {
+    return res.json({
+      status: 'error',
+      error: 'Server ទើប Restart ដោយសារវីដេអូធំពេក សូមចុចចាប់ផ្តើមម្តងទៀត!'
+    });
+  }
   res.json(job);
 });
 
@@ -248,27 +283,47 @@ async function processJob(jobId, inputPath, config) {
   const workDir = path.join(workRoot, jobId);
   fs.mkdirSync(workDir, { recursive: true });
   try {
-    jobs[jobId].progress = 15;
-    jobs[jobId].step = 'កំពុងបង្រួមវីដេអូឱ្យ AI ស្កេនចាប់ទីតាំងតួអក្សរចិន/អង់គ្លេស...';
+    saveJob(jobId, { ...loadJob(jobId), progress: 15, step: 'កំពុងវាស់រយៈពេលវីដេអូ និងបំបែកសំឡេង...' });
 
-    const scanVideoPath = path.join(workDir, 'scan_9x16.mp4');
-    await execFileAsync('ffmpeg', [
-      '-y', '-threads', '1', '-i', inputPath,
-      '-vf', 'scale=360:640:force_original_aspect_ratio=increase,crop=360:640',
-      '-r', '3', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '34',
-      '-ac', '1', '-ar', '16000', '-b:a', '32k', scanVideoPath
-    ], { timeout: 300000 });
+    const { stdout: durOut } = await execFileAsync('ffprobe', [
+      '-v', 'error', '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1', inputPath
+    ]);
+    const totalDuration = Math.max(1, parseFloat(durOut.trim()) || 10);
 
     const audioPath = path.join(workDir, 'source.mp3');
     await execFileAsync('ffmpeg', ['-y', '-threads', '1', '-i', inputPath, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audioPath], { timeout: 300000 });
 
-    jobs[jobId].progress = 30;
-    jobs[jobId].step = 'AI កំពុងចាប់ទំហំតួអក្សរចិន/អង់គ្លេស និងបកប្រែជាខ្មែរ...';
+    // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
+    const CHUNK_SEC = 180;
+    const totalChunks = Math.ceil(totalDuration / CHUNK_SEC);
+    let detectedTitle = config.customTitle;
+    let rawCues = [];
 
-    const videoBase64 = fs.readFileSync(scanVideoPath).toString('base64');
-    if (fs.existsSync(scanVideoPath)) fs.unlinkSync(scanVideoPath);
+    for (let cIdx = 0; cIdx < totalChunks; cIdx++) {
+      const offsetSec = cIdx * CHUNK_SEC;
+      const pct = 18 + Math.round((cIdx / totalChunks) * 35);
+      saveJob(jobId, {
+        ...loadJob(jobId),
+        progress: pct,
+        step: `AI កំពុងចាប់អក្សរ និងបកប្រែភាគទី ${cIdx + 1}/${totalChunks}...`
+      });
 
-    const prompt = `អ្នកគឺជាប្រព័ន្ធ AI ចាប់ទីតាំងតួអក្សរ (OCR Bounding Box) និងបកប្រែវីដេអូ 9:16 ទៅជាភាសាខ្មែរ។
+      const chunkScanPath = path.join(workDir, `scan_${cIdx}.mp4`);
+      await execFileAsync('ffmpeg', [
+        '-y', '-threads', '1', '-ss', String(offsetSec), '-t', String(CHUNK_SEC),
+        '-i', inputPath,
+        '-vf', 'scale=320:568:force_original_aspect_ratio=increase,crop=320:568',
+        '-r', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '36',
+        '-ac', '1', '-ar', '16000', '-b:a', '24k', chunkScanPath
+      ], { timeout: 240000 });
+
+      if (!fs.existsSync(chunkScanPath) || fs.statSync(chunkScanPath).size < 1000) continue;
+
+      const videoBase64 = fs.readFileSync(chunkScanPath).toString('base64');
+      try { fs.unlinkSync(chunkScanPath); } catch (e) {}
+
+      const prompt = `អ្នកគឺជាប្រព័ន្ធ AI ចាប់ទីតាំងតួអក្សរ (OCR Bounding Box) និងបកប្រែវីដេអូ 9:16 ទៅជាភាសាខ្មែរ។
 សូមពិនិត្យមើលផ្ទាំងវីដេអូ និងស្តាប់សំឡេង រួចចាប់យករាល់អក្សរចិន ឬអង់គ្លេសដែលលោតមកលើអេក្រង់ (ទាំងអក្សរនិយាយ និងអក្សរណែនាំតួអង្គ/ចំណងជើង/លេខកូដរឿង)។
 
 សូមផ្តល់ទិន្នន័យជា JSON Object សុទ្ធតាមទម្រង់ខាងក្រោម៖
@@ -287,52 +342,66 @@ async function processJob(jobId, inputPath, config) {
 }
 
 ច្បាប់តឹងរ៉ឹង៖
-1. "box": គឺជា [x, y, w, h] គិតជាភាគរយពី 0.0 ដល់ 1.0 នៃអេក្រង់ 9:16 ដែលគ្រប **ជិតឈឹងពីលើតួអក្សរចិន ឬអង់គ្លេសទាំងមូល** (រាប់បញ្ចូលទាំងជួរទី១ និងជួរទី២ បើមានអក្សរ ២ ជួរជាប់គ្នា) ដោយ x=គែមឆ្វេង, y=គែមលើបង្អស់នៃតួអក្សរ, w=ទទឹងទាំងមូល, h=កម្ពស់ទាំងមូល។
-2. "start" និង "end": គិតជាវិនាទី ត្រូវចំពេលដែលអក្សរចិន/អង់គ្លេសនោះលោតចេញ និងបាត់ទៅវិញ។
-3. "speak": ដាក់ true បើជាពាក្យសន្ទនាដែលត្រូវបញ្ចូលសំឡេងខ្មែរ និងដាក់ false បើជាអក្សរណែនាំតួអង្គ ចំណងជើងរឿង ឬលេខកូដរឿង ដែលត្រូវការតែបិទព្រិល និងដាក់អក្សរខ្មែរជំនួស។
+1. "box": គឺជា [x, y, w, h] គិតជាភាគរយពី 0.0 ដល់ 1.0 នៃអេក្រង់ 9:16 ដែលគ្រប **ជិតឈឹងពីលើតួអក្សរចិន ឬអង់គ្លេសទាំងមូល** ដោយ x=គែមឆ្វេង, y=គែមលើបង្អស់នៃតួអក្សរ, w=ទទឹងទាំងមូល, h=កម្ពស់ទាំងមូល។
+2. "start" និង "end": គិតជាវិនាទីចាប់ពី 0.0 នៃកំណាត់វីដេអូនេះ ត្រូវចំពេលដែលអក្សរចិន/អង់គ្លេសនោះលោតចេញ និងបាត់ទៅវិញ។
+3. "speak": ដាក់ true បើជាពាក្យសន្ទនាដែលត្រូវបញ្ចូលសំឡេងខ្មែរ និងដាក់ false បើជាអក្សរណែនាំតួអង្គ ចំណងជើងរឿង ឬលេខកូដរឿង។
 4. "khmer": បកប្រែជាភាសាខ្មែរធម្មជាតិ ខ្លីៗ (អតិបរមា ៣៤ តួអក្សរក្នុង ១ ឃ្លា)។
 5. ឆ្លើយតបតែ JSON សុទ្ធប៉ុណ្ណោះ ហាមដាក់អក្សរពន្យល់ផ្សេង។`;
 
-    const rawText = await callGeminiWithFallback(
-      [{ text: prompt }, { inlineData: { mimeType: 'video/mp4', data: videoBase64 } }],
-      config.apiKeys,
-      config.model
-    );
+      const rawText = await callGeminiWithFallback(
+        [{ text: prompt }, { inlineData: { mimeType: 'video/mp4', data: videoBase64 } }],
+        config.apiKeys,
+        config.model
+      );
 
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('AI មិនអាចវិភាគទីតាំងតួអក្សរបានទេ សូមសាកល្បងម្តងទៀត!');
-    const parsedData = JSON.parse(jsonMatch[0]);
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsedData = JSON.parse(jsonMatch[0]);
+        if (!detectedTitle && config.autoTitle && parsedData.title) {
+          detectedTitle = String(parsedData.title).trim();
+          saveJob(jobId, { ...loadJob(jobId), detectedTitle });
+        }
+        if (Array.isArray(parsedData.cues)) {
+          for (const item of parsedData.cues) {
+            rawCues.push({
+              ...item,
+              start: (Number(item.start) || 0) + offsetSec,
+              end: (Number(item.end) || (Number(item.start) + 1.5)) + offsetSec
+            });
+          }
+        }
+      }
+    }
 
-    let detectedTitle = config.customTitle || (config.autoTitle ? (parsedData.title || '').trim() : '');
-    jobs[jobId].detectedTitle = detectedTitle;
-
-    let rawCues = Array.isArray(parsedData.cues) ? parsedData.cues : [];
     if (rawCues.length === 0) throw new Error('រកមិនឃើញតួអក្សរ ឬសំឡេងនៅក្នុងវីដេអូទេ!');
 
     const cues = splitShortCues(rawCues);
 
-    jobs[jobId].progress = 55;
-    jobs[jobId].step = `ចាប់បាន ${cues.length} ទីតាំងអក្សរ! កំពុងបង្កើតសំឡេងខ្មែរ...`;
+    saveJob(jobId, {
+      ...loadJob(jobId),
+      progress: 55,
+      step: `ចាប់បាន ${cues.length} ទីតាំងអក្សរ! កំពុងបង្កើតសំឡេងខ្មែរ...`
+    });
 
     const ttsClips = [];
     for (let i = 0; i < cues.length; i++) {
       const c = cues[i];
       if (c.speak === false) continue;
-      if (i % 10 === 0) jobs[jobId].progress = 55 + Math.round((i / cues.length) * 20);
+      if (i % 10 === 0) {
+        saveJob(jobId, { ...loadJob(jobId), progress: 55 + Math.round((i / cues.length) * 20) });
+      }
       const isMale = config.voiceMode === 'male' || (config.voiceMode === 'dual' && String(c.gender).toUpperCase() === 'M');
       const clipPath = path.join(workDir, `tts_${i}.mp3`);
       const ok = await synthesizeKhmerTTS(c.khmer, isMale ? 'male' : 'female', clipPath, config.speedFactor);
       if (ok) ttsClips.push({ path: clipPath, startMs: Math.round(Number(c.start || 0) * 1000) });
     }
 
-    jobs[jobId].progress = 78;
-    jobs[jobId].step = 'កំពុងផ្គុំសំឡេងខ្មែរ...';
+    saveJob(jobId, { ...loadJob(jobId), progress: 78, step: 'កំពុងផ្គុំសំឡេងខ្មែរ...' });
     const finalAudioPath = ttsClips.length > 0
       ? await mergeAudioClipsLowRam(workDir, ttsClips, audioPath)
       : audioPath;
 
-    jobs[jobId].progress = 88;
-    jobs[jobId].step = 'កំពុងបិទព្រិលជិតឈឹង និងដាក់អក្សរខ្មែរធំច្បាស់ពីលើ...';
+    saveJob(jobId, { ...loadJob(jobId), progress: 88, step: 'កំពុងបិទព្រិលជិតឈឹង និងដាក់អក្សរខ្មែរធំច្បាស់ពីលើ...' });
 
     const assFilePath = path.join(workDir, 'subtitles.ass');
     let assScript = `[Script Info]
@@ -404,7 +473,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     let filterComplex = `[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`;
 
-    // បង្រួមប្រអប់ព្រិលដែលមានទីតាំងដូចគ្នាចូលគ្នា ដើម្បីប្រើ split/overlay តិចបំផុត (សន្សំ RAM 80%)
     if (config.autoBlur && blurBoxes.length > 0) {
       const groupedOverlays = groupBlurBoxes(blurBoxes);
       let currentLabel = 'v0';
@@ -436,23 +504,28 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       '-map', '1:a',
       '-c:v', 'libx264',
       '-preset', 'ultrafast',
-      '-crf', '26',
+      '-crf', '27',
       '-bufsize', '1M',
-      '-maxrate', '1500k',
+      '-maxrate', '1400k',
       '-c:a', 'aac',
       '-b:a', '128k',
       '-shortest',
       '-movflags', '+faststart',
       outFullPath
-    ], { timeout: 600000 });
-
-    jobs[jobId].progress = 100;
-    jobs[jobId].status = 'done';
-    jobs[jobId].step = `រួចរាល់ 100% (ចាប់បាន ${cues.length} ទីតាំងអក្សរ)!`;
-    jobs[jobId].downloadUrl = `/api/download/${outFileName}`;
+    ], { timeout: 900000 });
+    saveJob(jobId, {
+      ...loadJob(jobId),
+      progress: 100,
+      status: 'done',
+      step: `រួចរាល់ 100% (ចាប់បាន ${cues.length} ទីតាំងអក្សរ)!`,
+      downloadUrl: `/api/download/${outFileName}`
+    });
   } catch (err) {
-    jobs[jobId].status = 'error';
-    jobs[jobId].error = err.message;
+    saveJob(jobId, {
+      ...loadJob(jobId),
+      status: 'error',
+      error: err.message
+    });
   } finally {
     if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath);
     if (fs.existsSync(workDir)) fs.rmSync(workDir, { recursive: true, force: true });
@@ -461,4 +534,6 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log(`Nice Dubber Pro running on port ${PORT}`));
+    
+    
   
