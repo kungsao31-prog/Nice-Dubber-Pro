@@ -58,6 +58,20 @@
     .blur-overlay-box { position: absolute; left: 6%; width: 88%; height: 40px; top: 74%; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px dashed rgba(34, 243, 200, 0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.74rem; font-weight: 700; pointer-events: none; text-shadow: 0 1px 3px #000; }
     .timeline-bar { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: #9cb3c9; padding: 0 2px; }
     .timeline-bar input[type="range"] { flex: 1; accent-color: var(--neon-cyan); height: 4px; }
+    .series-panel { background:#0b1422; border:1px solid rgba(34,243,200,.42); border-radius:14px; padding:10px; margin:8px 0 12px; }
+    .series-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--neon-cyan); font-size:.84rem; font-weight:700; margin-bottom:8px; }
+    .series-settings { display:grid; grid-template-columns:1fr 1.2fr; gap:7px; align-items:center; }
+    .series-settings select { min-width:0; }
+    .series-btn { width:100%; border:1px solid rgba(34,243,200,.55); border-radius:10px; padding:9px 7px; background:#12352f; color:#7fffe4; font-weight:700; font-size:.8rem; cursor:pointer; }
+    .series-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .series-track { display:flex; gap:8px; overflow-x:auto; padding:9px 2px 5px; scroll-snap-type:x mandatory; }
+    .series-card { flex:0 0 118px; min-width:118px; background:#131d2f; border:1px solid #2b4661; border-radius:10px; padding:6px; scroll-snap-align:start; }
+    .series-card video { width:100%; aspect-ratio:9/16; object-fit:contain; background:#05080f; border-radius:7px; }
+    .series-card strong { display:block; font-size:.73rem; color:#e5f7f4; margin-top:5px; }
+    .series-card small { display:block; font-size:.68rem; color:#9bb4c5; margin-top:3px; }
+    .series-status { color:var(--neon-cyan)!important; }
+    .series-process { margin-top:8px; background:linear-gradient(135deg,#0e9f79,#087a62); color:white; border:0; border-radius:10px; padding:11px; width:100%; font-weight:700; font-size:.86rem; }
+    .series-process:disabled { opacity:.55; cursor:not-allowed; }
     .control-drawer { background: var(--card-bg); border: 1px solid #273b59; border-radius: 14px; padding: 10px; margin-bottom: 10px; }
     .drawer-title { font-size: 0.8rem; color: var(--neon-cyan); font-weight: 700; margin-bottom: 7px; }
     .drawer-row { display: flex; flex-direction: column; gap: 6px; }
@@ -139,6 +153,23 @@
         </div>
       </div>
     </div>
+
+    <section class="series-panel" id="seriesPanel">
+      <div class="series-head"><span>✂️ កាត់វីដេអូជាកង់ៗ</span><span id="seriesCount">0 កង់</span></div>
+      <div class="series-settings">
+        <select id="chunkSeconds">
+          <option value="60">១ នាទី / កង់</option>
+          <option value="120">២ នាទី / កង់</option>
+          <option value="180" selected>៣ នាទី / កង់</option>
+          <option value="300">៥ នាទី / កង់</option>
+        </select>
+        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>✂️ កាត់ស្វ័យប្រវត្តិ</button>
+      </div>
+      <div class="series-track" id="seriesTrack">
+        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសវីដេអូ រួចចុច “កាត់ស្វ័យប្រវត្តិ”។ កង់នីមួយៗនឹងបង្ហាញនៅទីនេះ។</div>
+      </div>
+      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែ និងបញ្ចូលសំឡេងគ្រប់កង់តាមលំដាប់</button>
+    </section>
 
     <div class="control-drawer" id="controlDrawer">
       <div class="drawer-title" id="drawerTitle">⚙️ ចំណងជើងរឿង & ការកំណត់រហ័ស</div>
@@ -260,6 +291,11 @@
       previewObjectUrl = URL.createObjectURL(file);
       document.getElementById('fileNameDisplay').textContent = file.name;
       document.getElementById('videoPlaceholder').style.display = 'none';
+      splitChunks = [];
+      document.getElementById('seriesCount').textContent = '0 កង់';
+      document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ចុច “កាត់ស្វ័យប្រវត្តិ” ដើម្បីបង្កើតកង់វីដេអូ។</div>';
+      document.getElementById('splitVideoBtn').disabled = false;
+      document.getElementById('processSeriesBtn').disabled = true;
       previewVideo.onloadedmetadata = () => {
         if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 4800) {
           alert('វីដេអូវែងជាង ៨០ នាទី។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ៨០ នាទី។');
@@ -337,6 +373,143 @@
     function installAppPrompt() {
       if (deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; }
       else { alert('ចុចសញ្ញាចុច ៣ (⋮) នៅជ្រុងខាងស្តាំលើនៃ Chrome -> រួចចុច "Add to Home screen" ឬ "Install app" ដើម្បីដំឡើងជា App!'); }
+    }
+
+    let splitChunks = [];
+    const seriesSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    function renderSeriesChunks() {
+      const track = document.getElementById('seriesTrack');
+      document.getElementById('seriesCount').textContent = splitChunks.length + ' កង់';
+      track.innerHTML = '';
+      splitChunks.forEach((chunk, index) => {
+        const card = document.createElement('div');
+        card.className = 'series-card';
+        card.id = 'series-card-' + index;
+        card.innerHTML = '<video controls preload="metadata" src="' + chunk.url + '"></video>' +
+          '<strong>កង់ទី ' + (index + 1) + '</strong>' +
+          '<small>' + formatTime(chunk.duration) + '</small>' +
+          '<small class="series-status" id="series-status-' + index + '">រង់ចាំដំណើរការ</small>';
+        track.appendChild(card);
+      });
+      document.getElementById('processSeriesBtn').disabled = splitChunks.length === 0;
+    }
+
+    async function splitVideoIntoChunks() {
+      const file = videoFile.files[0];
+      if (!file) return alert('សូមជ្រើសរើសវីដេអូជាមុនសិន!');
+      const btn = document.getElementById('splitVideoBtn');
+      btn.disabled = true;
+      btn.textContent = '⏳ កំពុងកាត់វីដេអូ...';
+      document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.75rem;color:#a5f3fc;padding:8px">កំពុងបំបែកវីដេអូជាកង់ៗ សូមរង់ចាំ...</div>';
+      try {
+        const fd = new FormData();
+        fd.append('video', file);
+        fd.append('chunkSeconds', document.getElementById('chunkSeconds').value);
+        const response = await fetch('/api/split', { method:'POST', body:fd });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'មិនអាចកាត់វីដេអូបានទេ');
+        splitChunks = data.chunks || [];
+        renderSeriesChunks();
+        if (!splitChunks.length) throw new Error('មិនមានកង់វីដេអូត្រូវបានបង្កើតទេ');
+      } catch (err) {
+        document.getElementById('seriesTrack').textContent = '❌ ' + err.message;
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✂️ កាត់ស្វ័យប្រវត្តិ';
+      }
+    }
+
+    async function waitForDubJob(jobId, onProgress) {
+      for (let attempt = 0; attempt < 2880; attempt++) {
+        await seriesSleep(2500);
+        const response = await fetch('/api/status/' + encodeURIComponent(jobId));
+        if (!response.ok) throw new Error('មិនអាចពិនិត្យស្ថានភាព Job បានទេ');
+        const job = await response.json();
+        onProgress(job);
+        if (job.status === 'done') return job;
+        if (job.status === 'error') throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
+      }
+      throw new Error('ដំណើរការយូរពេក សូមសាកល្បងម្តងទៀត');
+    }
+
+    async function processVideoChunks() {
+      const keysArray = storedKeys.map(k => k.trim()).filter(Boolean);
+      if (!splitChunks.length) return alert('សូមកាត់វីដេអូជាកង់ៗជាមុនសិន!');
+      if (!keysArray.length) return alert('សូមបញ្ចូល Gemini API Key យ៉ាងតិច ១ គ្រាប់!');
+      const splitBtn = document.getElementById('splitVideoBtn');
+      const processBtn = document.getElementById('processSeriesBtn');
+      const startBtn = document.getElementById('startBtn');
+      const progressBox = document.getElementById('progressBox');
+      const progressFill = document.getElementById('progressFill');
+      const progressPercent = document.getElementById('progressPercent');
+      const progressLabel = document.getElementById('progressLabel');
+      const statusMsg = document.getElementById('statusMsg');
+      const actionBtns = document.getElementById('actionBtns');
+      const downloadBtn = document.getElementById('downloadBtn');
+      processBtn.disabled = true; splitBtn.disabled = true; startBtn.disabled = true;
+      progressBox.style.display = 'block'; actionBtns.style.display = 'none';
+      statusMsg.className = 'status-msg';
+      const outputFiles = [];
+      try {
+        for (let i = 0; i < splitChunks.length; i++) {
+          const chunk = splitChunks[i];
+          document.getElementById('series-status-' + i).textContent = 'កំពុងដំណើរការ...';
+          progressLabel.textContent = 'កំពុងបកប្រែកង់ទី ' + (i + 1) + '/' + splitChunks.length;
+          progressFill.style.width = Math.round((i / splitChunks.length) * 90) + '%';
+          progressPercent.textContent = Math.round((i / splitChunks.length) * 90) + '%';
+          const chunkResponse = await fetch(chunk.url);
+          if (!chunkResponse.ok) throw new Error('មិនអាចទាញយកកង់ទី ' + (i + 1) + ' បានទេ');
+          const chunkBlob = await chunkResponse.blob();
+          const chunkFile = new File([chunkBlob], 'chunk-' + (i + 1) + '.mp4', { type:'video/mp4' });
+          const fd = new FormData();
+          fd.append('video', chunkFile);
+          fd.append('apiKeys', JSON.stringify(keysArray));
+          fd.append('customTitle', state.customTitle);
+          fd.append('autoTitle', state.autoTitle ? 'true' : 'false');
+          fd.append('videoZoom', (parseFloat(state.videoZoom) / 100).toFixed(2));
+          fd.append('voiceMode', state.voice);
+          fd.append('speedFactor', state.speed);
+          fd.append('autoBlur', state.blurMode !== 'off' ? 'true' : 'false');
+          fd.append('blurPos', (parseFloat(state.blurY) / 100).toFixed(2));
+          fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
+          const startResponse = await fetch('/api/dub', { method:'POST', body:fd });
+          const started = await startResponse.json();
+          if (!startResponse.ok || !started.success || !started.jobId) throw new Error(started.error || 'មិនអាចចាប់ផ្តើមកង់ទី ' + (i + 1) + ' បានទេ');
+          const finished = await waitForDubJob(started.jobId, job => {
+            const overall = Math.min(95, Math.round(((i + (job.progress || 0) / 100) / splitChunks.length) * 90));
+            progressFill.style.width = overall + '%';
+            progressPercent.textContent = overall + '%';
+            if (job.step) statusMsg.textContent = 'កង់ ' + (i + 1) + ': ' + job.step;
+          });
+          const filename = String(finished.downloadUrl || '').split('/').pop();
+          if (!filename) throw new Error('មិនមានឯកសារលទ្ធផលពីកង់ទី ' + (i + 1));
+          outputFiles.push(filename);
+          document.getElementById('series-status-' + i).textContent = '✅ រួចរាល់';
+        }
+        progressLabel.textContent = 'កំពុងភ្ជាប់កង់ទាំងអស់ជាវីដេអូតែមួយ...';
+        statusMsg.textContent = 'កង់ទាំងអស់រួចរាល់។ កំពុងបង្កើត MP4 ចុងក្រោយ...';
+        const mergeResponse = await fetch('/api/merge', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({ files:outputFiles })
+        });
+        const merged = await mergeResponse.json();
+        if (!mergeResponse.ok || !merged.success) throw new Error(merged.error || 'មិនអាចភ្ជាប់កង់វីដេអូបានទេ');
+        progressFill.style.width = '100%'; progressPercent.textContent = '100%';
+        progressLabel.textContent = 'រួចរាល់គ្រប់កង់!';
+        statusMsg.textContent = '✅ បានបកប្រែ បញ្ចូលសំឡេង និងភ្ជាប់កង់ទាំងអស់រួចរាល់!';
+        previewVideo.src = merged.downloadUrl;
+        previewVideo.play().catch(() => {});
+        downloadBtn.href = merged.downloadUrl;
+        actionBtns.style.display = 'flex';
+      } catch (err) {
+        progressLabel.textContent = '❌ ដំណើរការមិនទាន់ចប់';
+        statusMsg.className = 'status-msg error';
+        statusMsg.textContent = err.message + ' (កង់ដែលរួចរាល់ត្រូវបានរក្សាទុកនៅលើ Server បណ្តោះអាសន្ន។)';
+      } finally {
+        processBtn.disabled = false; splitBtn.disabled = false; startBtn.disabled = false;
+      }
     }
 
     async function startDubbing() {
