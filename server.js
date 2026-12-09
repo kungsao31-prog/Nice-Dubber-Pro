@@ -81,20 +81,36 @@ app.post('/api/split', upload.single('video'), async (req, res) => {
     if (duration > MAX_VIDEO_DURATION_SEC) throw new Error('វីដេអូវែងជាងកំណត់អតិបរមា ' + Math.floor(MAX_VIDEO_DURATION_SEC / 60) + ' នាទី។');
     const count = Math.ceil(duration / chunkSeconds);
     if (count > 100) throw new Error('វីដេអូមានកង់ច្រើនពេក សូមជ្រើសរើសរយៈពេលក្នុងមួយកង់ឱ្យវែងជាងនេះ។');
+
+    // ល្បឿនលឿន៖ ប្រើ segment muxer និង stream copy តែម្តង មិន decode/encode ឡើងវិញ។
+    // កាត់តាម keyframe ដូច្នេះរយៈពេលពិតអាចខុសបន្តិចតាម GOP របស់វីដេអូដើម។
+    const prefix = 'split_' + Date.now();
+    const pattern = path.join(workRoot, prefix + '_%03d.mp4');
+    await execFileAsync('ffmpeg', [
+      '-y','-hide_banner','-loglevel','error','-threads','1',
+      '-i',inputPath,
+      '-map','0:v:0','-map','0:a?',
+      '-c','copy',
+      '-f','segment','-segment_time',String(chunkSeconds),
+      '-segment_time_delta','0.05','-reset_timestamps','1',
+      '-segment_format','mp4','-movflags','+faststart',
+      pattern
+    ], { timeout: 1800000 });
+
     for (let i = 0; i < count; i++) {
-      const start = i * chunkSeconds;
-      const partDuration = Math.min(chunkSeconds, duration - start);
-      const name = 'split_' + Date.now() + '_' + String(i + 1).padStart(3,'0') + '.mp4';
-      const output = path.join(workRoot, name);
-      await execFileAsync('ffmpeg', [
-        '-y','-threads','1','-ss',String(start),'-i',inputPath,'-t',String(partDuration),
-        '-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf','29',
-        '-c:a','aac','-b:a','96k','-movflags','+faststart',output
-      ], { timeout: 1800000 });
-      if (!fs.existsSync(output) || fs.statSync(output).size < 1000) throw new Error('កាត់កង់ទី ' + (i + 1) + ' មិនបានជោគជ័យ');
-      created.push({ name, url:'/api/download/' + name, duration:Number(partDuration.toFixed(2)) });
+      const name = prefix + '_' + String(i).padStart(3,'0') + '.mp4';
+      const output = path.join(workRoot,name);
+      if (!fs.existsSync(output) || fs.statSync(output).size < 1000) break;
+      created.push({ name, url:'/api/download/' + name });
     }
-    res.json({ success:true, totalDuration:Number(duration.toFixed(2)), chunkSeconds, chunks:created });
+    if (!created.length) throw new Error('មិនអាចបង្កើតកង់វីដេអូបានទេ។ សូមពិនិត្យទម្រង់ MP4 របស់អ្នក។');
+    const chunks = [];
+    for (let i = 0; i < created.length; i++) {
+      const p = path.join(workRoot,created[i].name);
+      const { stdout: partDur } = await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',p]);
+      chunks.push({ ...created[i], duration:Number((parseFloat(partDur.trim()) || 0).toFixed(2)) });
+    }
+    res.json({ success:true, fastMode:true, totalDuration:Number(duration.toFixed(2)), chunkSeconds, chunks });
   } catch (err) {
     for (const item of created) { try { fs.unlinkSync(path.join(workRoot,item.name)); } catch(e) {} }
     res.status(500).json({ success:false, error:err.message || 'មានបញ្ហាក្នុងការកាត់វីដេអូ' });
