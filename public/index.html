@@ -188,6 +188,39 @@
       </div>
     </div>
 
+    <section class="series-panel" id="videoConverterPanel">
+      <div class="series-head"><span>🎞️ Video Converter — កាត់ត និងបម្លែងវីដេអូ</span><span>NEW</span></div>
+      <div class="input-group">
+        <label class="input-label" for="converterFile">ជ្រើសរើសឯកសារសម្រាប់ Converter</label>
+        <input id="converterFile" type="file" accept="video/*,audio/*" style="width:100%;font-size:.78rem;color:#dbeafe" />
+      </div>
+      <div class="series-settings">
+        <label class="input-label">ទម្រង់លទ្ធផល
+          <select id="converterFormat"><option value="mp4">MP4 (វីដេអូ)</option><option value="webm">WEBM (វីដេអូ)</option><option value="mp3">MP3 (សំឡេង)</option></select>
+        </label>
+        <label class="input-label">គុណភាព
+          <select id="converterQuality"><option value="high">ខ្ពស់</option><option value="medium" selected>មធ្យម</option><option value="small">ឯកសារតូច</option></select>
+        </label>
+        <label class="input-label">ទំហំរូបភាព
+          <select id="converterResolution"><option value="original">រក្សាទំហំដើម</option><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option></select>
+        </label>
+        <label class="input-label">ចាប់ផ្តើម (វិនាទី)
+          <input id="converterTrimStart" type="number" min="0" step="0.1" value="0" placeholder="0" />
+        </label>
+        <label class="input-label">បញ្ចប់ (វិនាទី)
+          <input id="converterTrimEnd" type="number" min="0" step="0.1" value="0" placeholder="0 = ដល់ចប់" />
+        </label>
+      </div>
+      <button type="button" class="series-btn" id="convertBtn" onclick="startVideoConvert()">🎬 កាត់ត / បម្លែងវីដេអូ</button>
+      <div id="convertProgressBox" style="display:none;margin-top:9px;padding:9px;border:1px solid #24536a;border-radius:10px;background:#071827">
+        <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#a5f3fc"><span id="convertProgressLabel">កំពុងបម្លែង...</span><b id="convertProgressPercent">0%</b></div>
+        <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="convertProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
+        <div id="convertStatusText" style="font-size:.75rem;color:#cbd5e1;margin-top:7px"></div>
+        <a id="convertDownload" class="download-btn" href="#" download style="display:none;margin-top:8px">⬇️ ទាញយកឯកសារដែលបានបម្លែង</a>
+      </div>
+      <div style="font-size:.68rem;color:#8ea5b5;margin-top:7px">អាចបម្លែង MP4 / WEBM / MP3 កាត់ដើម-ចុង និងបង្រួមទំហំវីដេអូ។</div>
+    </section>
+
     <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()">🚀 ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេង</button>
 
     <div class="progress-box" id="progressBox">
@@ -530,6 +563,38 @@
       } finally {
         processBtn.disabled = false; splitBtn.disabled = false; startBtn.disabled = false;
       }
+    }
+
+    async function startVideoConvert() {
+      const file=document.getElementById('converterFile').files[0];
+      if(!file)return alert('សូមជ្រើសរើសឯកសារវីដេអូជាមុនសិន!');
+      const btn=document.getElementById('convertBtn'), box=document.getElementById('convertProgressBox');
+      const fill=document.getElementById('convertProgressFill'), pct=document.getElementById('convertProgressPercent');
+      const label=document.getElementById('convertProgressLabel'), status=document.getElementById('convertStatusText');
+      const download=document.getElementById('convertDownload');
+      btn.disabled=true; box.style.display='block'; download.style.display='none';
+      fill.style.width='2%'; pct.textContent='2%'; label.textContent='កំពុងផ្ទុកឯកសារ...'; status.textContent='សូមរង់ចាំ';
+      try {
+        const fd=new FormData(); fd.append('video',file);
+        fd.append('format',document.getElementById('converterFormat').value);
+        fd.append('quality',document.getElementById('converterQuality').value);
+        fd.append('resolution',document.getElementById('converterResolution').value);
+        fd.append('trimStart',document.getElementById('converterTrimStart').value||'0');
+        fd.append('trimEnd',document.getElementById('converterTrimEnd').value||'0');
+        const r=await fetch('/api/convert',{method:'POST',body:fd}), started=await r.json();
+        if(!r.ok||!started.success)throw new Error(started.error||'មិនអាចចាប់ផ្តើមបាន');
+        while(true){
+          await new Promise(resolve=>setTimeout(resolve,900));
+          const sr=await fetch('/api/convert-status/'+encodeURIComponent(started.jobId));
+          const job=await sr.json(); if(!sr.ok||job.status==='error')throw new Error(job.error||'បម្លែងបរាជ័យ');
+          const p=Math.min(100,Number(job.progress)||0); fill.style.width=p+'%'; pct.textContent=p+'%';
+          label.textContent=job.step||'កំពុងបម្លែង...';
+          if(job.status==='done'){
+            status.textContent='✅ រួចរាល់!'; download.href=job.downloadUrl; download.download='converted.'+document.getElementById('converterFormat').value; download.style.display='block'; break;
+          }
+        }
+      }catch(err){label.textContent='❌ បរាជ័យ';status.textContent=err.message;alert(err.message);}
+      finally{btn.disabled=false;}
     }
 
     async function startDubbing() {
