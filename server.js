@@ -3,7 +3,7 @@ const cors = require('cors');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const util = require('util');
 
 const execFileAsync = util.promisify(execFile);
@@ -32,6 +32,7 @@ const upload = multer({
 });
 
 const jobs = {};
+const splitJobs = {};
 const VALID_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 
 function saveJob(jobId, data) {
@@ -70,8 +71,7 @@ app.get('/api/download/:filename', (req, res) => {
 
 // បំបែកវីដេអូជាកង់ៗ ដើម្បីឱ្យ Frontend បកប្រែ និងបញ្ចូលសំឡេងតាមលំដាប់
 app.post('/api/split', upload.single('video'), async (req, res) => {
-  let inputPath = req.file && req.file.path;
-  const created = [];
+  const inputPath = req.file && req.file.path;
   try {
     if (!req.file) return res.status(400).json({ success:false, error:'សូមជ្រើសរើសវីដេអូជាមុនសិន!' });
     const requested = Number(req.body.chunkSeconds || 180);
@@ -81,42 +81,59 @@ app.post('/api/split', upload.single('video'), async (req, res) => {
     if (duration > MAX_VIDEO_DURATION_SEC) throw new Error('វីដេអូវែងជាងកំណត់អតិបរមា ' + Math.floor(MAX_VIDEO_DURATION_SEC / 60) + ' នាទី។');
     const count = Math.ceil(duration / chunkSeconds);
     if (count > 100) throw new Error('វីដេអូមានកង់ច្រើនពេក សូមជ្រើសរើសរយៈពេលក្នុងមួយកង់ឱ្យវែងជាងនេះ។');
-
-    // ល្បឿនលឿន៖ ប្រើ segment muxer និង stream copy តែម្តង មិន decode/encode ឡើងវិញ។
-    // កាត់តាម keyframe ដូច្នេះរយៈពេលពិតអាចខុសបន្តិចតាម GOP របស់វីដេអូដើម។
-    const prefix = 'split_' + Date.now();
-    const pattern = path.join(workRoot, prefix + '_%03d.mp4');
-    await execFileAsync('ffmpeg', [
-      '-y','-hide_banner','-loglevel','error','-threads','1',
-      '-i',inputPath,
-      '-map','0:v:0','-map','0:a?',
-      '-c','copy',
-      '-f','segment','-segment_time',String(chunkSeconds),
-      '-segment_time_delta','0.05','-reset_timestamps','1',
-      '-segment_format','mp4','-movflags','+faststart',
-      pattern
-    ], { timeout: 1800000 });
-
-    for (let i = 0; i < count; i++) {
-      const name = prefix + '_' + String(i).padStart(3,'0') + '.mp4';
-      const output = path.join(workRoot,name);
-      if (!fs.existsSync(output) || fs.statSync(output).size < 1000) break;
-      created.push({ name, url:'/api/download/' + name });
-    }
-    if (!created.length) throw new Error('មិនអាចបង្កើតកង់វីដេអូបានទេ។ សូមពិនិត្យទម្រង់ MP4 របស់អ្នក។');
-    const chunks = [];
-    for (let i = 0; i < created.length; i++) {
-      const p = path.join(workRoot,created[i].name);
-      const { stdout: partDur } = await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',p]);
-      chunks.push({ ...created[i], duration:Number((parseFloat(partDur.trim()) || 0).toFixed(2)) });
-    }
-    res.json({ success:true, fastMode:true, totalDuration:Number(duration.toFixed(2)), chunkSeconds, chunks });
+    const jobId = 'split_' + Date.now();
+    splitJobs[jobId] = { status:'processing', progress:3, step:'កំពុងរៀបចំកាត់វីដេអូ...', chunks:[], error:'' };
+    res.json({ success:true, jobId, chunkCount:count });
+    (async () => {
+      const prefix = jobId;
+      const pattern = path.join(workRoot, prefix + '_%03d.mp4');
+      try {
+        const args = ['-y','-hide_banner','-loglevel','error','-nostats','-progress','pipe:1','-threads','1','-i',inputPath,
+          '-map','0:v:0','-map','0:a?','-c','copy','-f','segment','-segment_time',String(chunkSeconds),
+          '-segment_time_delta','0.05','-reset_timestamps','1','-segment_format','mp4','-movflags','+faststart',pattern];
+        const child = spawn('ffmpeg', args, { stdio:['ignore','pipe','pipe'] });
+        let stderr = '', buffer = '';
+        child.stderr.on('data', d => { stderr = (stderr + d.toString()).slice(-5000); });
+        child.stdout.on('data', d => {
+          buffer += d.toString();
+          const lines = buffer.split(/\r?\n/); buffer = lines.pop() || '';
+          for (const line of lines) {
+            const m = line.match(/^out_time_ms=(\d+)/);
+            if (m) splitJobs[jobId].progress = Math.min(96, Math.max(3, Math.round((Number(m[1]) / 1000000 / duration) * 96)));
+          }
+        });
+        const code = await new Promise((resolve,reject) => {
+          child.on('error', reject);
+          child.on('close', resolve);
+        });
+        if (code !== 0) throw new Error(stderr || 'FFmpeg មិនអាចកាត់វីដេអូបានទេ');
+        const chunks = [];
+        for (let i=0; i<count; i++) {
+          const name = prefix + '_' + String(i).padStart(3,'0') + '.mp4';
+          const p = path.join(workRoot,name);
+          if (!fs.existsSync(p) || fs.statSync(p).size < 1000) break;
+          const { stdout: partDur } = await execFileAsync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',p]);
+          chunks.push({ name, url:'/api/download/'+name, duration:Number((parseFloat(partDur.trim())||0).toFixed(2)) });
+          splitJobs[jobId].progress = Math.min(99, 96 + Math.round((chunks.length / count) * 3));
+        }
+        if (!chunks.length) throw new Error('មិនអាចបង្កើតកង់វីដេអូបានទេ។');
+        splitJobs[jobId] = { status:'done', progress:100, step:'កាត់រួចរាល់!', chunks, totalDuration:Number(duration.toFixed(2)), chunkSeconds, error:'' };
+      } catch (err) {
+        splitJobs[jobId] = { ...splitJobs[jobId], status:'error', error:err.message || 'ការកាត់វីដេអូបរាជ័យ' };
+      } finally {
+        if (inputPath && fs.existsSync(inputPath)) { try { fs.unlinkSync(inputPath); } catch(e) {} }
+      }
+    })();
   } catch (err) {
-    for (const item of created) { try { fs.unlinkSync(path.join(workRoot,item.name)); } catch(e) {} }
-    res.status(500).json({ success:false, error:err.message || 'មានបញ្ហាក្នុងការកាត់វីដេអូ' });
-  } finally {
     if (inputPath && fs.existsSync(inputPath)) { try { fs.unlinkSync(inputPath); } catch(e) {} }
+    res.status(400).json({ success:false, error:err.message });
   }
+});
+
+app.get('/api/split-status/:id', (req,res) => {
+  const job = splitJobs[req.params.id];
+  if (!job) return res.status(404).json({ status:'error', error:'រកមិនឃើញការងារកាត់វីដេអូទេ។' });
+  res.json(job);
 });
 
 // ភ្ជាប់លទ្ធផលកង់ដែលបានបកប្រែជាវីដេអូ MP4 តែមួយ
