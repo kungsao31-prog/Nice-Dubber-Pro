@@ -539,6 +539,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   }
 }
 
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ success: false, error: `ឯកសារធំពេក! កំណត់អតិបរមា ${MAX_VIDEO_MB}MB។` });
+  }
+  console.error('Request error:', err && err.message ? err.message : err);
+  return res.status(500).json({ success: false, error: 'មានបញ្ហាក្នុង Server សូមសាកល្បងម្តងទៀត។' });
+});
+
 app.get('/', (req, res) => res.sendFile(path.join(publicDir, 'index.html')));
 app.listen(PORT, '0.0.0.0', () => console.log(`Nice Dubber Pro running on port ${PORT}`));
     
