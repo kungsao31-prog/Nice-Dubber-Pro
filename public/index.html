@@ -82,7 +82,7 @@
     </div>
 
     <div class="input-group">
-      <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ១.២ ម៉ោង)</label>
+      <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ៨០ នាទី • អតិបរមា ២GB)</label>
       <label class="file-box">
         <span class="file-btn">ជ្រើសរើសឯកសារ</span>
         <span class="file-name" id="fileNameDisplay">មិនទាន់មានឯកសារជ្រើសរើសទេ</span>
@@ -247,13 +247,35 @@
       topTitleBox.textContent = state.customTitle || '✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)';
     }
 
+    let previewObjectUrl = '';
     videoFile.addEventListener('change', () => {
       const file = videoFile.files[0];
       if (!file) return;
+      if (file.size > 2048 * 1024 * 1024) {
+        alert('ឯកសារធំពេក! សូមជ្រើសរើសវីដេអូដែលមានទំហំមិនលើស ២GB។');
+        videoFile.value = '';
+        return;
+      }
+      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = URL.createObjectURL(file);
       document.getElementById('fileNameDisplay').textContent = file.name;
       document.getElementById('videoPlaceholder').style.display = 'none';
-      previewVideo.src = URL.createObjectURL(file);
-      previewVideo.play().catch(() => {});
+      previewVideo.onloadedmetadata = () => {
+        if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 4800) {
+          alert('វីដេអូវែងជាង ៨០ នាទី។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ៨០ នាទី។');
+          videoFile.value = '';
+          previewVideo.pause();
+          previewVideo.removeAttribute('src');
+          previewVideo.load();
+          document.getElementById('fileNameDisplay').textContent = 'មិនទាន់មានឯកសារជ្រើសរើសទេ';
+          document.getElementById('videoPlaceholder').style.display = 'block';
+          URL.revokeObjectURL(previewObjectUrl);
+          previewObjectUrl = '';
+          return;
+        }
+        previewVideo.play().catch(() => {});
+      };
+      previewVideo.src = previewObjectUrl;
     });
     previewVideo.addEventListener('timeupdate', () => {
       if (!previewVideo.duration) return;
