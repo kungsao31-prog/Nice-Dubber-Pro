@@ -380,10 +380,13 @@
         const data = await res.json();
         if (!data.success || !data.jobId) throw new Error(data.error || 'មិនអាចចាប់ផ្តើមដំណើរការបានទេ');
 
+        let pollFailures = 0;
         const poll = setInterval(async () => {
           try {
-            const stRes = await fetch('/api/status/' + data.jobId);
+            const stRes = await fetch('/api/status/' + encodeURIComponent(data.jobId));
+            if (!stRes.ok) throw new Error('HTTP ' + stRes.status);
             const st = await stRes.json();
+            pollFailures = 0;
             const pct = st.progress || 15;
             progressFill.style.width = pct + '%';
             progressPercent.textContent = pct + '%';
@@ -409,7 +412,16 @@
               statusMsg.className = 'status-msg error';
               statusMsg.textContent = 'Error: ' + (st.error || 'មានបញ្ហាកើតឡើង');
             }
-          } catch (e) {}
+          } catch (e) {
+            pollFailures++;
+            if (pollFailures >= 5) {
+              clearInterval(poll);
+              startBtn.disabled = false;
+              progressLabel.textContent = '❌ បាត់ការតភ្ជាប់ទៅ Server';
+              statusMsg.className = 'status-msg error';
+              statusMsg.textContent = 'មិនអាចពិនិត្យស្ថានភាពការងារបានទេ។ សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកល្បងម្តងទៀត។';
+            }
+          }
         }, 2500);
       } catch (err) {
         startBtn.disabled = false;
