@@ -9,6 +9,8 @@ const util = require('util');
 const execFileAsync = util.promisify(execFile);
 const app = express();
 const PORT = process.env.PORT || 10000;
+const MAX_VIDEO_MB = Math.max(100, Number(process.env.MAX_VIDEO_MB || 2048));
+const MAX_VIDEO_DURATION_SEC = Math.max(60, Number(process.env.MAX_VIDEO_DURATION_SEC || 4800));
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -26,7 +28,7 @@ app.use('/dub_files', express.static(workRoot));
 
 const upload = multer({
   dest: workRoot,
-  limits: { fileSize: 2048 * 1024 * 1024 }
+  limits: { fileSize: MAX_VIDEO_MB * 1024 * 1024 }
 });
 
 const jobs = {};
@@ -85,6 +87,7 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
         const res = await fetch(url, {
           method: 'POST',
+          signal: AbortSignal.timeout(120000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
@@ -290,9 +293,13 @@ async function processJob(jobId, inputPath, config) {
       '-of', 'default=noprint_wrappers=1:nokey=1', inputPath
     ]);
     const totalDuration = Math.max(1, parseFloat(durOut.trim()) || 10);
+    if (totalDuration > MAX_VIDEO_DURATION_SEC) {
+      const maxMinutes = Math.floor(MAX_VIDEO_DURATION_SEC / 60);
+      throw new Error(`វីដេអូវែងពេក! កំណត់អតិបរមា ${maxMinutes} នាទី។ សូមកាត់វីដេអូឱ្យខ្លីជាងនេះ។`);
+    }
 
     const audioPath = path.join(workDir, 'source.mp3');
-    await execFileAsync('ffmpeg', ['-y', '-threads', '1', '-i', inputPath, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audioPath], { timeout: 300000 });
+    await execFileAsync('ffmpeg', ['-y', '-threads', '1', '-i', inputPath, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audioPath], { timeout: 1800000 });
 
     // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
     const CHUNK_SEC = 180;
@@ -316,7 +323,7 @@ async function processJob(jobId, inputPath, config) {
         '-vf', 'scale=320:568:force_original_aspect_ratio=increase,crop=320:568',
         '-r', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '36',
         '-ac', '1', '-ar', '16000', '-b:a', '24k', chunkScanPath
-      ], { timeout: 240000 });
+      ], { timeout: 600000 });
 
       if (!fs.existsSync(chunkScanPath) || fs.statSync(chunkScanPath).size < 1000) continue;
 
@@ -512,7 +519,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       '-shortest',
       '-movflags', '+faststart',
       outFullPath
-    ], { timeout: 900000 });
+    ], { timeout: 7200000 });
     saveJob(jobId, {
       ...loadJob(jobId),
       progress: 100,
