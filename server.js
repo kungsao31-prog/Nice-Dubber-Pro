@@ -137,6 +137,66 @@ app.get('/api/split-status/:id', (req,res) => {
 });
 
 // ភ្ជាប់លទ្ធផលកង់ដែលបានបកប្រែជាវីដេអូ MP4 តែមួយ
+
+// Video Converter: បម្លែងទម្រង់/គុណភាព និងកាត់ដើម-ចុងវីដេអូ
+const convertJobs = {};
+app.post('/api/convert', upload.single('video'), async (req,res) => {
+  const input = req.file && req.file.path;
+  try {
+    if (!req.file) return res.status(400).json({success:false,error:'សូមជ្រើសរើសវីដេអូជាមុនសិន!'});
+    const format = ['mp4','webm','mp3'].includes(String(req.body.format)) ? String(req.body.format) : 'mp4';
+    const quality = ['high','medium','small'].includes(String(req.body.quality)) ? String(req.body.quality) : 'medium';
+    const resolution = ['original','1080','720','480'].includes(String(req.body.resolution)) ? String(req.body.resolution) : 'original';
+    const start = Math.max(0,Number(req.body.trimStart)||0);
+    const end = Math.max(0,Number(req.body.trimEnd)||0);
+    const jobId = 'convert_' + Date.now();
+    convertJobs[jobId] = {status:'processing',progress:2,step:'កំពុងរៀបចំបម្លែង...',error:'',downloadUrl:''};
+    res.json({success:true,jobId});
+    (async()=>{
+      try {
+        const {stdout} = await execFileAsync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',input]);
+        const duration = Math.max(0,parseFloat(stdout.trim())||0);
+        if (!duration) throw new Error('មិនអាចអានរយៈពេលវីដេអូបានទេ');
+        if (end>0 && end<=start) throw new Error('ពេលបញ្ចប់ត្រូវធំជាងពេលចាប់ផ្តើម');
+        const actualEnd = end>0 ? Math.min(end,duration) : duration;
+        const clipDuration = actualEnd-start;
+        if (clipDuration<=0) throw new Error('រយៈពេលកាត់មិនត្រឹមត្រូវ');
+        const outName = jobId + '.' + format;
+        const outPath = path.join(workRoot,outName);
+        const args = ['-y','-hide_banner','-loglevel','error','-nostats','-progress','pipe:1','-threads','1','-ss',String(start),'-i',input,'-t',String(clipDuration)];
+        if (format==='mp3') {
+          args.push('-vn','-c:a','libmp3lame','-b:a',quality==='high'?'192k':quality==='small'?'64k':'128k');
+        } else {
+          if (resolution!=='original') args.push('-vf','scale=-2:'+resolution);
+          if (format==='mp4') args.push('-c:v','libx264','-preset','ultrafast','-crf',quality==='high'?'20':quality==='small'?'30':'25','-c:a','aac','-b:a',quality==='high'?'192k':'128k','-pix_fmt','yuv420p','-movflags','+faststart');
+          else args.push('-c:v','libvpx-vp9','-deadline','realtime','-crf',quality==='high'?'28':quality==='small'?'40':'34','-b:v','0','-c:a','libopus','-b:a','96k');
+        }
+        args.push(outPath);
+        const child=spawn('ffmpeg',args,{stdio:['ignore','pipe','pipe']});
+        let buffer='',stderr='';
+        child.stdout.on('data',d=>{
+          buffer+=d.toString(); const lines=buffer.split(/\r?\n/); buffer=lines.pop()||'';
+          for(const line of lines){const m=line.match(/^out_time_ms=(\d+)/);if(m)convertJobs[jobId].progress=Math.min(99,Math.max(2,Math.round(Number(m[1])/1000000/clipDuration*100)));}
+        });
+        child.stderr.on('data',d=>{stderr=(stderr+d.toString()).slice(-4000);});
+        const code=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',resolve);});
+        if(code!==0) throw new Error(stderr||'FFmpeg បម្លែងមិនបានជោគជ័យ');
+        if(!fs.existsSync(outPath)||fs.statSync(outPath).size<500) throw new Error('ឯកសារលទ្ធផលមិនត្រឹមត្រូវ');
+        convertJobs[jobId]={status:'done',progress:100,step:'បម្លែងរួចរាល់!',downloadUrl:'/api/download/'+outName,error:''};
+      } catch(err){convertJobs[jobId]={status:'error',progress:0,step:'បម្លែងបរាជ័យ',error:err.message,downloadUrl:''};}
+      finally {if(input&&fs.existsSync(input)){try{fs.unlinkSync(input);}catch(e){}}}
+    })();
+  } catch(err) {
+    if(input&&fs.existsSync(input)){try{fs.unlinkSync(input);}catch(e){}}
+    res.status(400).json({success:false,error:err.message});
+  }
+});
+app.get('/api/convert-status/:id',(req,res)=>{
+  const job=convertJobs[req.params.id];
+  if(!job)return res.status(404).json({status:'error',error:'រកមិនឃើញការងារបម្លែង'});
+  res.json(job);
+});
+
 app.post('/api/merge', async (req, res) => {
   const tempDir = path.join(workRoot, 'merge_' + Date.now());
   try {
