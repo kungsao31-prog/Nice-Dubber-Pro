@@ -155,7 +155,8 @@
     </div>
 
     <section class="series-panel" id="seriesPanel">
-      <div class="series-head"><span>✂️ កាត់វីដេអូជាកង់ៗ</span><span id="seriesCount">0 កង់</span></div>
+      <div class="series-head"><span>✂️ កាត់វីដេអូជាកង់ៗ (លឿន)</span><span id="seriesCount">0 កង់</span></div>
+      <div style="font-size:.7rem;color:#9bb4c5;margin:-2px 0 8px">⚡ កាត់ដោយមិនបម្លែងគុណភាព ដំណើរការលឿន។ ចំណុចកាត់អាចខុសបន្តិចតាម keyframe។</div>
       <div class="series-settings">
         <select id="chunkSeconds">
           <option value="60">១ នាទី / កង់</option>
@@ -163,7 +164,7 @@
           <option value="180" selected>៣ នាទី / កង់</option>
           <option value="300">៥ នាទី / កង់</option>
         </select>
-        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>✂️ កាត់ស្វ័យប្រវត្តិ</button>
+        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>⚡ កាត់លឿន</button>
       </div>
       <div class="series-track" id="seriesTrack">
         <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសវីដេអូ រួចចុច “កាត់ស្វ័យប្រវត្តិ”។ កង់នីមួយៗនឹងបង្ហាញនៅទីនេះ។</div>
@@ -400,7 +401,7 @@
       if (!file) return alert('សូមជ្រើសរើសវីដេអូជាមុនសិន!');
       const btn = document.getElementById('splitVideoBtn');
       btn.disabled = true;
-      btn.textContent = '⏳ កំពុងកាត់វីដេអូ...';
+      btn.textContent = '⚡ កំពុងកាត់លឿន...';
       document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.75rem;color:#a5f3fc;padding:8px">កំពុងបំបែកវីដេអូជាកង់ៗ សូមរង់ចាំ...</div>';
       try {
         const fd = new FormData();
@@ -417,7 +418,7 @@
         alert(err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = '✂️ កាត់ស្វ័យប្រវត្តិ';
+        btn.textContent = '⚡ កាត់លឿន';
       }
     }
 
