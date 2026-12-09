@@ -68,6 +68,67 @@ app.get('/api/download/:filename', (req, res) => {
   res.download(filePath, safeName);
 });
 
+// បំបែកវីដេអូជាកង់ៗ ដើម្បីឱ្យ Frontend បកប្រែ និងបញ្ចូលសំឡេងតាមលំដាប់
+app.post('/api/split', upload.single('video'), async (req, res) => {
+  let inputPath = req.file && req.file.path;
+  const created = [];
+  try {
+    if (!req.file) return res.status(400).json({ success:false, error:'សូមជ្រើសរើសវីដេអូជាមុនសិន!' });
+    const requested = Number(req.body.chunkSeconds || 180);
+    const chunkSeconds = Math.min(600, Math.max(30, Number.isFinite(requested) ? requested : 180));
+    const { stdout } = await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',inputPath]);
+    const duration = Math.max(1, parseFloat(stdout.trim()) || 1);
+    if (duration > MAX_VIDEO_DURATION_SEC) throw new Error('វីដេអូវែងជាងកំណត់អតិបរមា ' + Math.floor(MAX_VIDEO_DURATION_SEC / 60) + ' នាទី។');
+    const count = Math.ceil(duration / chunkSeconds);
+    if (count > 100) throw new Error('វីដេអូមានកង់ច្រើនពេក សូមជ្រើសរើសរយៈពេលក្នុងមួយកង់ឱ្យវែងជាងនេះ។');
+    for (let i = 0; i < count; i++) {
+      const start = i * chunkSeconds;
+      const partDuration = Math.min(chunkSeconds, duration - start);
+      const name = 'split_' + Date.now() + '_' + String(i + 1).padStart(3,'0') + '.mp4';
+      const output = path.join(workRoot, name);
+      await execFileAsync('ffmpeg', [
+        '-y','-threads','1','-ss',String(start),'-i',inputPath,'-t',String(partDuration),
+        '-map','0:v:0','-map','0:a?','-c:v','libx264','-preset','ultrafast','-crf','29',
+        '-c:a','aac','-b:a','96k','-movflags','+faststart',output
+      ], { timeout: 1800000 });
+      if (!fs.existsSync(output) || fs.statSync(output).size < 1000) throw new Error('កាត់កង់ទី ' + (i + 1) + ' មិនបានជោគជ័យ');
+      created.push({ name, url:'/api/download/' + name, duration:Number(partDuration.toFixed(2)) });
+    }
+    res.json({ success:true, totalDuration:Number(duration.toFixed(2)), chunkSeconds, chunks:created });
+  } catch (err) {
+    for (const item of created) { try { fs.unlinkSync(path.join(workRoot,item.name)); } catch(e) {} }
+    res.status(500).json({ success:false, error:err.message || 'មានបញ្ហាក្នុងការកាត់វីដេអូ' });
+  } finally {
+    if (inputPath && fs.existsSync(inputPath)) { try { fs.unlinkSync(inputPath); } catch(e) {} }
+  }
+});
+
+// ភ្ជាប់លទ្ធផលកង់ដែលបានបកប្រែជាវីដេអូ MP4 តែមួយ
+app.post('/api/merge', async (req, res) => {
+  const tempDir = path.join(workRoot, 'merge_' + Date.now());
+  try {
+    const files = Array.isArray(req.body.files) ? req.body.files : [];
+    if (files.length < 1 || files.length > 100) return res.status(400).json({ success:false, error:'បញ្ជីកង់វីដេអូមិនត្រឹមត្រូវទេ។' });
+    const safeFiles = files.map(name => path.basename(String(name || '')));
+    if (safeFiles.some(name => !/^khmer_dub_[a-zA-Z0-9_-]+\.mp4$/.test(name) || !fs.existsSync(path.join(workRoot,name)))) {
+      return res.status(400).json({ success:false, error:'រកមិនឃើញឯកសារលទ្ធផលមួយចំនួនទេ។' });
+    }
+    fs.mkdirSync(tempDir, { recursive:true });
+    const listPath = path.join(tempDir,'concat.txt');
+    const listText = safeFiles.map(name => "file '" + path.join(workRoot,name).replace(/'/g,"'\\''") + "'").join('\n');
+    fs.writeFileSync(listPath,listText,'utf8');
+    const outName = 'khmer_dub_series_' + Date.now() + '.mp4';
+    const outPath = path.join(workRoot,outName);
+    await execFileAsync('ffmpeg', ['-y','-threads','1','-f','concat','-safe','0','-i',listPath,'-c','copy','-movflags','+faststart',outPath], { timeout:7200000 });
+    if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) throw new Error('ការភ្ជាប់វីដេអូមិនបានជោគជ័យទេ។');
+    res.json({ success:true, downloadUrl:'/api/download/' + outName, totalChunks:safeFiles.length });
+  } catch (err) {
+    res.status(500).json({ success:false, error:err.message || 'មានបញ្ហាក្នុងការភ្ជាប់វីដេអូ' });
+  } finally {
+    if (fs.existsSync(tempDir)) fs.rmSync(tempDir,{recursive:true,force:true});
+  }
+});
+
 async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') {
   const validKeys = (Array.isArray(apiKeys) ? apiKeys : [apiKeys])
     .flatMap(k => String(k || '').split(','))
