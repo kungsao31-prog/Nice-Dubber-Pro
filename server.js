@@ -33,7 +33,7 @@ const upload = multer({
 
 const jobs = {};
 const splitJobs = {};
-const VALID_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
+const VALID_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash'];
 
 function saveJob(jobId, data) {
   jobs[jobId] = data;
@@ -258,7 +258,9 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
         const data = await res.json();
         if (!res.ok) {
           lastError = `Key #${kIdx + 1}: ` + (data?.error?.message || `HTTP ${res.status}`);
-          if (res.status === 429 || res.status === 403 || res.status === 400) break;
+          // Model-specific 400/403/404 and rate-limit responses must not stop fallback.
+          // Try the next supported model; only an invalid credential (401) skips this key.
+          if (res.status === 401) break;
           continue;
         }
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
