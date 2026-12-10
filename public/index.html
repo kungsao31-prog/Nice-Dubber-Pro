@@ -96,7 +96,7 @@
     </div>
 
     <div class="input-group">
-      <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ៨០ នាទី • អតិបរមា ២GB)</label>
+      <label class="input-label">១. ជ្រើសរើសវីដេអូ (គាំទ្រដល់ ២ ម៉ោង • អតិបរមា ២GB)</label>
       <label class="file-box">
         <span class="file-btn">ជ្រើសរើសឯកសារ</span>
         <span class="file-name" id="fileNameDisplay">មិនទាន់មានឯកសារជ្រើសរើសទេ</span>
@@ -106,7 +106,7 @@
 
     <div class="input-group">
       <label class="input-label">
-        <span>៣. Gemini API Key (បញ្ចូលក្រោយពេលកាត់រួចក៏បាន)</span>
+        <span>ការកំណត់ Key សម្រាប់ផ្ទាំងទី២</span>
         <span class="key-badge" id="keyCountBadge">0 Key ត្រៀមរួច</span>
       </label>
       <div class="keys-list" id="keysList"></div>
@@ -117,114 +117,47 @@
     </div>
 
     <section class="series-panel" id="seriesPanel">
-      <div class="series-head"><span>២. កាត់វីដេអូជាកង់ៗ មុនបកប្រែ</span><span id="seriesCount">0 កង់</span></div>
-      <div class="original-video-panel" style="margin:8px 0;padding:9px;border:1px solid #24536a;border-radius:12px;background:#071827">
-        <div style="font-size:.8rem;font-weight:700;color:#a5f3fc;margin-bottom:7px">▶ វីដេអូដើម — មើល និងកាត់នៅផ្ទាំងតែមួយ</div>
-        <video id="originalVideoPreview" playsinline controls preload="metadata" style="width:100%;max-height:260px;background:#000;border-radius:9px;display:block"></video>
-        <div id="autoWorkflowStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:7px">ជ្រើសរើសវីដេអូ ដើម្បីចាប់ផ្តើមកាត់ និងបកប្រែស្វ័យប្រវត្តិ។</div>
-      </div>
-      <div style="font-size:.7rem;color:#9bb4c5;margin:-2px 0 8px">⚡ កាត់ដោយមិនបម្លែងគុណភាព ដំណើរការលឿន។ ចំណុចកាត់អាចខុសបន្តិចតាម keyframe។</div>
+      <div class="series-head"><span>ផ្ទាំងទី១ — កាត់វីដេអូដើមជាកង់ៗ</span><span id="seriesCount">0 កង់</span></div>
+      <div id="autoWorkflowStatus" style="font-size:.78rem;color:#cbd5e1;margin:8px 0">ជ្រើសរើស MP4។ កម្មវិធីនឹងកាត់ជាកង់ៗដោយស្វ័យប្រវត្តិ។</div>
       <div class="series-settings">
-        <select id="chunkSeconds">
-          <option value="60">១ នាទី / កង់</option>
-          <option value="120">២ នាទី / កង់</option>
+        <select id="chunkSeconds" aria-label="រយៈពេលក្នុងមួយកង់">
           <option value="180">៣ នាទី / កង់</option>
-          <option value="300" selected>៥ នាទី / កង់ (លឿនជាង)</option>
+          <option value="300" selected>៥ នាទី / កង់ (ណែនាំ)</option>
+          <option value="600">១០ នាទី / កង់</option>
         </select>
-        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>⚡ កាត់វីដេអូជាមុន</button>
+        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>⚡ ចាប់ផ្តើមកាត់</button>
       </div>
       <div id="splitProgress" style="display:none;margin:8px 0;padding:9px;border:1px solid #24536a;border-radius:10px;background:#071827">
         <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#a5f3fc"><span id="splitProgressLabel">កំពុងកាត់...</span><b id="splitProgressPercent">0%</b></div>
         <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="splitProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
       </div>
-      <div class="series-track" id="seriesTrack">
-        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសវីដេអូ រួចចុច “កាត់ស្វ័យប្រវត្តិ”។ កង់នីមួយៗនឹងបង្ហាញនៅទីនេះ។</div>
-      </div>
-      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 ជំហានបន្ទាប់៖ បកប្រែ និងបញ្ចូលសំឡេងម្តងមួយកង់</button>
+      <div style="font-size:.72rem;color:#9bb4c5;margin:8px 0">ការកាត់ប្រើ FFmpeg stream copy ដើម្បីរក្សាគុណភាពដើម និងកាត់លឿន។</div>
     </section>
 
-    <div class="studio-frame">
-      <div class="left-dock">
-        <div class="dock-item active" onclick="openPanel('settings', this)"><span class="dock-icon">🎚️</span><span class="dock-text">កំណត់</span></div>
-        <div class="dock-item" onclick="document.getElementById('videoFile').click()"><span class="dock-icon">🎬</span><span class="dock-text">វីដេអូ</span></div>
-        <div class="dock-item" onclick="toggleLoop(this)"><span class="dock-icon">🔄</span><span class="dock-text">វិលជុំ</span></div>
-        <div class="dock-item" onclick="openPanel('zoom', this)"><span class="dock-icon">🔍</span><span class="dock-text">បង្រួម/ពង្រីក</span></div>
-        <div class="dock-divider"></div>
-        <div class="dock-item green-ring" onclick="openPanel('speed', this)"><span class="dock-icon">1</span><span class="dock-text">ល្បឿន</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('voice', this)"><span class="dock-icon">2</span><span class="dock-text">សំឡេង</span></div>
-        <div class="dock-item green-ring active" onclick="openPanel('subtitle', this)"><span class="dock-icon">3</span><span class="dock-text">អក្សររត់</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('blur', this)"><span class="dock-icon">4</span><span class="dock-text">ព្រិលបាំង</span></div>
-        <div class="dock-item green-ring" onclick="openPanel('height', this)"><span class="dock-icon">5</span><span class="dock-text">កម្ពស់</span></div>
-      </div>
-
-      <div class="right-stage">
-        <div class="top-pills">
-          <div class="pill-btn active" onclick="togglePill(this, 'blurOn')"><span class="pill-en">Blur</span><span class="pill-km">ព្រិល</span></div>
-          <div class="pill-btn active" onclick="togglePill(this, 'textOn')"><span class="pill-en">Text</span><span class="pill-km">អត្ថបទ</span></div>
-          <div class="pill-btn active" onclick="togglePill(this, 'titleOn')"><span class="pill-en">Title</span><span class="pill-km">ចំណងជើង</span></div>
-          <div class="pill-btn" onclick="openPanel('zoom', null)"><span class="pill-en">Zoom</span><span class="pill-km">បង្រួម</span></div>
-          <div class="pill-btn" onclick="openPanel('height', null)"><span class="pill-en">Pos</span><span class="pill-km">កម្ពស់</span></div>
-        </div>
-
-        <div class="video-viewport">
-          <div class="top-story-title" id="topTitlePreview">✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)</div>
-          <video id="previewVideo" playsinline controls></video>
-          <div class="placeholder-msg" id="videoPlaceholder">ចុច <b>🎬 វីដេអូ</b> ដើម្បីជ្រើសរើសវីដេអូ</div>
-          <div class="blur-overlay-box" id="blurBoxPreview">អក្សរខ្មែរ + របារបិទព្រិលអក្សរចិន</div>
-        </div>
-
-        <div class="timeline-bar">
-          <span id="curTime">00:00</span>
-          <input type="range" id="seekSlider" value="0" min="0" max="100" step="0.1" />
-          <span id="durTime">00:00</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="control-drawer" id="controlDrawer">
-      <div class="drawer-title" id="drawerTitle">⚙️ ចំណងជើងរឿង & ការកំណត់រហ័ស</div>
-      <div class="drawer-row" id="drawerContent">
-        <input type="text" id="customTitleInput" class="drawer-input" placeholder="ទុកទំនេរដើម្បីឱ្យ AI ដាក់ចំណងជើងស្វ័យប្រវត្តិ..." oninput="syncTitlePreview(this.value)" />
-        <select onchange="state.voice = this.value">
-          <option value="dual">សំឡេង៖ ប្រុស + ស្រី អូតូ (Piseth & Sreymom)</option>
-          <option value="male">សំឡេងប្រុស (Piseth Neural)</option>
-          <option value="female">សំឡេងស្រី (Sreymom Neural)</option>
-        </select>
-      </div>
-    </div>
-
-    <section class="series-panel" id="videoConverterPanel">
-      <div class="series-head"><span>🎞️ Video Converter — កាត់ត និងបម្លែងវីដេអូ</span><span>NEW</span></div>
+    <section class="series-panel" id="translationPanel">
+      <div class="series-head"><span>ផ្ទាំងទី២ — បកប្រែ និងបញ្ចូលសំឡេងខ្មែរ</span><span id="translationCount">រង់ចាំកាត់</span></div>
       <div class="input-group">
-        <label class="input-label" for="converterFile">ជ្រើសរើសឯកសារសម្រាប់ Converter</label>
-        <input id="converterFile" type="file" accept="video/*,audio/*" style="width:100%;font-size:.78rem;color:#dbeafe" />
+        <label class="input-label"><span>Gemini API Key</span><span class="key-badge" id="keyCountBadge">0 Key ត្រៀមរួច</span></label>
+        <div class="keys-list" id="keysList"></div>
+        <div class="key-actions-bar">
+          <button type="button" class="add-key-btn" onclick="addKeySlot()">➕ បន្ថែម Key</button>
+          <button type="button" class="eye-all-btn" id="toggleAllKeysBtn" onclick="toggleAllKeysVisibility()">👁️ បង្ហាញទាំងអស់</button>
+        </div>
       </div>
-      <div class="series-settings">
-        <label class="input-label">ទម្រង់លទ្ធផល
-          <select id="converterFormat"><option value="mp4">MP4 (វីដេអូ)</option><option value="webm">WEBM (វីដេអូ)</option><option value="mp3">MP3 (សំឡេង)</option></select>
-        </label>
-        <label class="input-label">គុណភាព
-          <select id="converterQuality"><option value="high">ខ្ពស់</option><option value="medium" selected>មធ្យម</option><option value="small">ឯកសារតូច</option></select>
-        </label>
-        <label class="input-label">ទំហំរូបភាព
-          <select id="converterResolution"><option value="original">រក្សាទំហំដើម</option><option value="1080">1080p</option><option value="720" selected>720p</option><option value="480">480p</option></select>
-        </label>
-        <label class="input-label">ចាប់ផ្តើម (វិនាទី)
-          <input id="converterTrimStart" type="number" min="0" step="0.1" value="0" placeholder="0" />
-        </label>
-        <label class="input-label">បញ្ចប់ (វិនាទី)
-          <input id="converterTrimEnd" type="number" min="0" step="0.1" value="0" placeholder="0 = ដល់ចប់" />
-        </label>
+      <div class="series-track" id="seriesTrack">
+        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">កង់ដែលកាត់រួចនឹងបង្ហាញនៅទីនេះ។</div>
       </div>
-      <button type="button" class="series-btn" id="convertBtn" onclick="startVideoConvert()">🎬 កាត់ត / បម្លែងវីដេអូ</button>
-      <div id="convertProgressBox" style="display:none;margin-top:9px;padding:9px;border:1px solid #24536a;border-radius:10px;background:#071827">
-        <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#a5f3fc"><span id="convertProgressLabel">កំពុងបម្លែង...</span><b id="convertProgressPercent">0%</b></div>
-        <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="convertProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
-        <div id="convertStatusText" style="font-size:.75rem;color:#cbd5e1;margin-top:7px"></div>
-        <a id="convertDownload" class="download-btn" href="#" download style="display:none;margin-top:8px">⬇️ ទាញយកឯកសារដែលបានបម្លែង</a>
-      </div>
-      <div style="font-size:.68rem;color:#8ea5b5;margin-top:7px">អាចបម្លែង MP4 / WEBM / MP3 កាត់ដើម-ចុង និងបង្រួមទំហំវីដេអូ។</div>
+      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ</button>
+      <div id="seriesOverallStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:8px">ការបកប្រែនឹងដំណើរការតាមលំដាប់ រហូតដល់ចប់។</div>
     </section>
+
+    <div id="legacyPreviewCompatibility" style="display:none" aria-hidden="true">
+      <video id="previewVideo" muted playsinline preload="metadata"></video>
+      <div id="videoPlaceholder"></div><div id="topTitlePreview"></div><div id="blurBoxPreview"></div>
+      <input type="range" id="seekSlider" value="0" min="0" max="100" />
+      <span id="curTime"></span><span id="durTime"></span>
+      <div id="controlDrawer"><div id="drawerTitle"></div><div id="drawerContent"></div></div>
+    </div>
 
     <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()" style="display:none" aria-hidden="true">បកប្រែតែមួយឯកសារ</button>
 
@@ -344,7 +277,7 @@
       document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
       previewVideo.onloadedmetadata = () => {
         if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 4800) {
-          alert('វីដេអូវែងជាង ៨០ នាទី។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ៨០ នាទី។');
+          alert('វីដេអូវែងជាង ២ ម៉ោង។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ២ ម៉ោង។');
           videoFile.value = '';
           previewVideo.pause();
           previewVideo.removeAttribute('src');
@@ -355,7 +288,7 @@
           previewObjectUrl = '';
           return;
         }
-        previewVideo.play().catch(() => {});
+        /* មិនចាក់វីដេអូដើមទេ៖ ផ្ទាំងចាស់ត្រូវបានដកចេញ */
         const autoStatus = document.getElementById('autoWorkflowStatus');
         if (autoStatus) autoStatus.textContent = 'វីដេអូដើមរួចរាល់ — ចាប់ផ្តើមកាត់ជាកង់ៗ...';
         splitVideoIntoChunks().then(() => {
@@ -483,11 +416,12 @@
           if (data.status === 'done') break;
         }
         splitChunks = data.chunks || [];
+        document.getElementById('translationCount').textContent = splitChunks.length + ' កង់ត្រៀមបកប្រែ';
         renderSeriesChunks();
         if (!splitChunks.length) throw new Error('មិនមានកង់វីដេអូត្រូវបានបង្កើតទេ');
         label.textContent = 'កាត់រួចរាល់ — ត្រៀមបកប្រែម្តងមួយកង់';
         const autoStatus = document.getElementById('autoWorkflowStatus');
-        if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — ត្រៀមបកប្រែដោយស្វ័យប្រវត្តិ។';
+        if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — កង់ទាំងអស់បានបញ្ជូនទៅផ្ទាំងទី២។';
       } catch (err) {
         document.getElementById('seriesTrack').textContent = '❌ ' + err.message;
         label.textContent = 'ការកាត់បរាជ័យ'; alert(err.message);
@@ -564,8 +498,11 @@
           if (!filename) throw new Error('មិនមានឯកសារលទ្ធផលពីកង់ទី ' + (i + 1));
           outputFiles.push(filename);
           document.getElementById('series-status-' + i).textContent = '✅ រួចរាល់';
+          document.getElementById('translationCount').textContent = (i + 1) + '/' + splitChunks.length + ' កង់រួចរាល់';
+          document.getElementById('seriesOverallStatus').textContent = 'បានបកប្រែ ' + (i + 1) + ' ក្នុង ' + splitChunks.length + ' កង់។';
         }
-        progressLabel.textContent = 'កំពុងភ្ជាប់កង់ទាំងអស់ជាវីដេអូតែមួយ...';
+        progressLabel.textContent = 'កំពុងភ្ជាប់កង់ទាំងអស់ជាវីដេអូ MP4 តែមួយ...';
+        document.getElementById('seriesOverallStatus').textContent = 'បកប្រែគ្រប់កង់រួចហើយ — កំពុងផ្គុំ MP4 ចុងក្រោយ...';
         statusMsg.textContent = 'កង់ទាំងអស់រួចរាល់។ កំពុងបង្កើត MP4 ចុងក្រោយ...';
         const mergeResponse = await fetch('/api/merge', {
           method:'POST', headers:{'Content-Type':'application/json'},
@@ -576,8 +513,7 @@
         progressFill.style.width = '100%'; progressPercent.textContent = '100%';
         progressLabel.textContent = 'រួចរាល់គ្រប់កង់!';
         statusMsg.textContent = '✅ បានបកប្រែ បញ្ចូលសំឡេង និងភ្ជាប់កង់ទាំងអស់រួចរាល់!';
-        previewVideo.src = merged.downloadUrl;
-        previewVideo.play().catch(() => {});
+        document.getElementById('seriesOverallStatus').textContent = 'រួចរាល់ 100% — អាចទាញយក MP4 បាន។';
         downloadBtn.href = merged.downloadUrl;
         actionBtns.style.display = 'flex';
       } catch (err) {
