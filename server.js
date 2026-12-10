@@ -10,7 +10,7 @@ const execFileAsync = util.promisify(execFile);
 const app = express();
 const PORT = process.env.PORT || 10000;
 const MAX_VIDEO_MB = Math.max(100, Number(process.env.MAX_VIDEO_MB || 2048));
-const MAX_VIDEO_DURATION_SEC = Math.max(60, Number(process.env.MAX_VIDEO_DURATION_SEC || 4800));
+const MAX_VIDEO_DURATION_SEC = Math.max(60, Number(process.env.MAX_VIDEO_DURATION_SEC || 7200));
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
