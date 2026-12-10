@@ -205,6 +205,7 @@
     function updateKeyVal(idx, val) {
       storedKeys[idx] = val.replace(/\s+/g, '').trim();
       saveAndCountKeys();
+      maybeAutoProcessSeries();
     }
 
     async function pasteToKeySlot(idx) {
@@ -214,6 +215,7 @@
         const cleanKey = clipText.replace(/[\s,]+/g, '').trim();
         storedKeys[idx] = cleanKey;
         renderKeySlots();
+        maybeAutoProcessSeries();
       } catch (e) {
         const inputEl = keysListEl.querySelectorAll('.key-input')[idx];
         if (inputEl) { inputEl.focus(); alert('សូមចុចឱ្យជាប់ក្នុងប្រអប់ Key ' + (idx + 1) + ' រួចចុច Paste!'); }
@@ -244,7 +246,6 @@
       const valid = storedKeys.map(k => k.trim()).filter(Boolean);
       localStorage.setItem('nice_dubber_api_key', valid.join(','));
       document.getElementById('keyCountBadge').textContent = `${valid.length} Key ត្រៀមរួច`;
-      maybeAutoProcessSeries();
     }
 
     renderKeySlots();
