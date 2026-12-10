@@ -414,6 +414,10 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
       videoZoom: Math.min(1.2, Math.max(0.75, parseFloat(req.body.videoZoom || '1.0'))),
       autoBlur: req.body.autoBlur !== 'false',
       blurPos: parseFloat(req.body.blurPos || '0.72'),
+      manualBlurX: Math.max(0, Math.min(0.90, parseFloat(req.body.manualBlurX || '0.06'))),
+      manualBlurY: Math.max(0, Math.min(0.90, parseFloat(req.body.manualBlurY || '0.72'))),
+      manualBlurW: Math.max(0.15, Math.min(1, parseFloat(req.body.manualBlurW || '0.88'))),
+      manualBlurH: Math.max(0.03, Math.min(0.30, parseFloat(req.body.manualBlurH || '0.09'))),
       burnSub: req.body.burnSub !== 'false',
       voiceMode: req.body.voiceMode || 'dual',
       speedFactor: req.body.speedFactor || '1.0',
@@ -574,6 +578,20 @@ async function processJob(jobId, inputPath, config) {
       : audioPath;
 
     saveJob(jobId, { ...loadJob(jobId), progress: 88, step: 'កំពុងបិទព្រិលជិតឈឹង និងដាក់អក្សរខ្មែរធំច្បាស់ពីលើ...' });
+
+    // Add the user-positioned blur rectangle for the full video duration.
+    if (config.autoBlur) {
+      const bx = Math.max(0, Math.min(0.98, config.manualBlurX));
+      const by = Math.max(0, Math.min(0.98, config.manualBlurY));
+      const bw = Math.max(0.02, Math.min(1 - bx, config.manualBlurW));
+      const bh = Math.max(0.02, Math.min(1 - by, config.manualBlurH));
+      blurBoxes.push({
+        st: 0, en: totalDuration,
+        px: Math.round(bx * 720), py: Math.round(by * 1280),
+        pw: Math.max(32, Math.round(bw * 720)),
+        ph: Math.max(32, Math.round(bh * 1280))
+      });
+    }
 
     const assFilePath = path.join(workDir, 'subtitles.ass');
     let assScript = `[Script Info]
