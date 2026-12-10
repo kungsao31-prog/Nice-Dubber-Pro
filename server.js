@@ -163,13 +163,20 @@ app.post('/api/convert', upload.single('video'), async (req,res) => {
         if (clipDuration<=0) throw new Error('រយៈពេលកាត់មិនត្រឹមត្រូវ');
         const outName = jobId + '.' + format;
         const outPath = path.join(workRoot,outName);
-        const args = ['-y','-hide_banner','-loglevel','error','-nostats','-progress','pipe:1','-threads','1','-ss',String(start),'-i',input,'-t',String(clipDuration)];
-        if (format==='mp3') {
-          args.push('-vn','-c:a','libmp3lame','-b:a',quality==='high'?'192k':quality==='small'?'64k':'128k');
+        // Fast cut: stream copy avoids video re-encoding (very fast; cut may snap to nearby keyframe).
+        const fastCut = format==='mp4' && resolution==='original';
+        const args = ['-y','-hide_banner','-loglevel','error','-nostats','-progress','pipe:1','-threads','1'];
+        if (fastCut) {
+          args.push('-ss',String(start),'-i',input,'-t',String(clipDuration),'-map','0:v:0?','-map','0:a:0?','-c','copy','-avoid_negative_ts','make_zero','-movflags','+faststart');
         } else {
-          if (resolution!=='original') args.push('-vf','scale=-2:'+resolution);
-          if (format==='mp4') args.push('-c:v','libx264','-preset','ultrafast','-crf',quality==='high'?'20':quality==='small'?'30':'25','-c:a','aac','-b:a',quality==='high'?'192k':'128k','-pix_fmt','yuv420p','-movflags','+faststart');
-          else args.push('-c:v','libvpx-vp9','-deadline','realtime','-crf',quality==='high'?'28':quality==='small'?'40':'34','-b:v','0','-c:a','libopus','-b:a','96k');
+          args.push('-ss',String(start),'-i',input,'-t',String(clipDuration));
+          if (format==='mp3') {
+            args.push('-vn','-c:a','libmp3lame','-b:a',quality==='high'?'192k':quality==='small'?'64k':'128k');
+          } else {
+            if (resolution!=='original') args.push('-vf','scale=-2:'+resolution);
+            if (format==='mp4') args.push('-c:v','libx264','-preset','ultrafast','-crf',quality==='high'?'20':quality==='small'?'30':'25','-c:a','aac','-b:a',quality==='high'?'192k':'128k','-pix_fmt','yuv420p','-movflags','+faststart');
+            else args.push('-c:v','libvpx-vp9','-deadline','realtime','-crf',quality==='high'?'28':quality==='small'?'40':'34','-b:v','0','-c:a','libopus','-b:a','96k');
+          }
         }
         args.push(outPath);
         const child=spawn('ffmpeg',args,{stdio:['ignore','pipe','pipe']});
@@ -182,7 +189,7 @@ app.post('/api/convert', upload.single('video'), async (req,res) => {
         const code=await new Promise((resolve,reject)=>{child.on('error',reject);child.on('close',resolve);});
         if(code!==0) throw new Error(stderr||'FFmpeg បម្លែងមិនបានជោគជ័យ');
         if(!fs.existsSync(outPath)||fs.statSync(outPath).size<500) throw new Error('ឯកសារលទ្ធផលមិនត្រឹមត្រូវ');
-        convertJobs[jobId]={status:'done',progress:100,step:'បម្លែងរួចរាល់!',downloadUrl:'/api/download/'+outName,error:''};
+        convertJobs[jobId]={status:'done',progress:100,step:fastCut?'កាត់រហ័សរួចរាល់! (មិន Encode ឡើងវិញ)':'បម្លែងរួចរាល់!',downloadUrl:'/api/download/'+outName,error:''};
       } catch(err){convertJobs[jobId]={status:'error',progress:0,step:'បម្លែងបរាជ័យ',error:err.message,downloadUrl:''};}
       finally {if(input&&fs.existsSync(input)){try{fs.unlinkSync(input);}catch(e){}}}
     })();
