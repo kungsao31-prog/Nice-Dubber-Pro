@@ -110,7 +110,7 @@
     .upload-file-actions button { flex:1; border:1px solid #34516f; border-radius:8px; padding:7px 5px; background:#142943; color:#d9f7f2; font-size:.72rem; font-weight:700; }
     .upload-file-actions .primary { background:#087fae; border-color:#16b8ed; color:white; }
     @media (max-width:360px) { .upload-file-grid { grid-template-columns:1fr; } }
-  </style>
+    #manualBlurHandle:active{background:rgba(34,243,200,.4);border-style:solid}#previewDragStage video{display:block!important;width:100%!important;max-height:360px!important;aspect-ratio:9/16;object-fit:contain}.toolbox-panel{background:#0b1727;border:1px solid rgba(34,243,200,.38);border-radius:14px;padding:10px;margin:10px 0}.toolbox-panel h3{color:var(--neon-cyan);font-size:.88rem;margin-bottom:8px}.tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.tool-chip{background:#142943;border:1px solid #34516f;border-radius:9px;padding:9px 6px;color:#d9f7f2;font-size:.74rem;text-align:center}\n  </style>
 </head>
 <body>
   <div class="app-container">
@@ -148,11 +148,17 @@
       </div>
     </div>
 
-    <section class="series-panel" id="seriesPanel">
+    <section class="toolbox-panel" id="videoToolsPanel"><h3>🎞️ Video Converter — កម្មវិធីបម្លែងវីដេអូ</h3><div class="input-group"><input type="file" id="converterFile" accept="video/*" style="width:100%;color:#d9f7f2;font-size:.75rem"></div><div class="tool-grid"><label class="tool-chip">ទម្រង់<select id="converterFormat"><option value="mp4">MP4</option><option value="webm">WEBM</option><option value="mp3">MP3 (សំឡេង)</option></select></label><label class="tool-chip">គុណភាព<select id="converterQuality"><option value="high">ខ្ពស់</option><option value="medium" selected>មធ្យម</option><option value="small">តូច</option></select></label><label class="tool-chip">Resolution<select id="converterResolution"><option value="original">ដើម</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></label><label class="tool-chip">ចាប់ផ្តើម (វិនាទី)<input id="converterTrimStart" type="number" min="0" value="0"></label><label class="tool-chip">បញ្ចប់ (វិនាទី)<input id="converterTrimEnd" type="number" min="0" value="0"></label><button type="button" class="series-btn" id="convertBtn" onclick="startVideoConvert()">⚡ បម្លែងវីដេអូ</button></div><div id="convertProgressBox" style="display:none;margin-top:9px"><div style="display:flex;justify-content:space-between;color:#a5f3fc;font-size:.75rem"><span id="convertProgressLabel">កំពុងដំណើរការ</span><b id="convertProgressPercent">0%</b></div><div class="progress-track"><div id="convertProgressFill" class="progress-fill"></div></div><div id="convertStatusText" class="status-msg"></div><a id="convertDownload" class="download-btn" style="display:none;margin-top:8px" download>⬇️ ទាញយកឯកសារបម្លែង</a></div><h3 style="margin-top:12px">🛠️ Video Tools / Audio Tools</h3><div class="tool-grid"><div class="tool-chip">✂️ កាត់វីដេអូ — កំណត់ពេលចាប់ផ្តើម/បញ្ចប់ខាងលើ</div><div class="tool-chip">🔗 ចូលរួមវីដេអូ — ភ្ជាប់លទ្ធផលកង់ៗជា MP4</div><div class="tool-chip">🐢 បម្លែងល្បឿន — អាចបង្កើតឯកសារថ្មីតាម Converter</div><div class="tool-chip">🎵 Audio Tools — ទាញសំឡេងជា MP3</div></div></section><section class="series-panel" id="seriesPanel">
       <div class="series-head"><span>⚡ ដំណើរការថ្មី៖ វីដេអូ ២ វគ្គ</span><span id="seriesCount">0 កង់</span></div>
       <div style="background:#05080f;border:1px solid #24536a;border-radius:12px;padding:7px;margin:8px 0">
         <div style="font-size:.74rem;color:#a5f3fc;margin:0 0 6px">Preview វីដេអូដើម — កាត់ និងត្រួតពិនិត្យក្នុងផ្ទាំងតែមួយ</div>
-        <video id="originalVideoPreview" controls playsinline preload="metadata" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:8px"></video>
+        <div id="previewDragStage" style="position:relative;width:100%;max-width:360px;margin:auto;touch-action:none;background:#000;border-radius:8px;overflow:hidden"><video id="originalVideoPreview" controls playsinline preload="metadata" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:8px"></video><div id="manualBlurHandle" style="position:absolute;left:6%;top:72%;width:88%;height:9%;min-height:28px;border:2px dashed #22f3c8;background:rgba(34,243,200,.22);border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.72rem;font-weight:700;text-shadow:0 1px 3px #000;touch-action:none;cursor:move;z-index:5">⠿ អូសទីតាំងព្រិល</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px">
+          <label style="font-size:.72rem;color:#a5f3fc">ឆ្វេង-ស្តាំ <input id="blurXControl" type="range" min="0" max="90" value="6" style="width:100%"></label>
+          <label style="font-size:.72rem;color:#a5f3fc">លើ-ក្រោម <input id="blurYControl" type="range" min="0" max="90" value="72" style="width:100%"></label>
+          <label style="font-size:.72rem;color:#a5f3fc">ទទឹង <input id="blurWControl" type="range" min="15" max="100" value="88" style="width:100%"></label>
+          <label style="font-size:.72rem;color:#a5f3fc">កម្ពស់ <input id="blurHControl" type="range" min="3" max="30" value="9" style="width:100%"></label>
+        </div><div style="font-size:.68rem;color:#9bb4c5;margin-top:5px">អូសប្រអប់លើ Preview ឬប្រើគ្រាប់រំកិលដើម្បីកំណត់តំបន់ព្រិល។</div>
       </div>
       <div id="autoWorkflowStatus" style="font-size:.78rem;color:#cbd5e1;margin:8px 0">ជ្រើសរើស MP4។ កម្មវិធីនឹងកាត់ជាកង់ៗដោយស្វ័យប្រវត្តិ។</div>
       <div class="series-settings">
@@ -210,6 +216,14 @@
     const topTitleBox = document.getElementById('topTitlePreview');
     const keysListEl = document.getElementById('keysList');
     let keysVisible = false;
+    const blurHandle=document.getElementById('manualBlurHandle'), blurStage=document.getElementById('previewDragStage');
+    const blurControls={x:document.getElementById('blurXControl'),y:document.getElementById('blurYControl'),w:document.getElementById('blurWControl'),h:document.getElementById('blurHControl')}; let blurDrag=null;
+    function syncBlurHandle(){blurHandle.style.left=blurControls.x.value+'%';blurHandle.style.top=blurControls.y.value+'%';blurHandle.style.width=blurControls.w.value+'%';blurHandle.style.height=blurControls.h.value+'%';}
+    Object.values(blurControls).forEach(el=>el.addEventListener('input',syncBlurHandle));
+    blurHandle.addEventListener('pointerdown',e=>{e.preventDefault();blurDrag={x:e.clientX,y:e.clientY,left:+blurControls.x.value,top:+blurControls.y.value};blurHandle.setPointerCapture(e.pointerId);});
+    blurHandle.addEventListener('pointermove',e=>{if(!blurDrag)return;const r=blurStage.getBoundingClientRect();blurControls.x.value=Math.max(0,Math.min(100-+blurControls.w.value,blurDrag.left+(e.clientX-blurDrag.x)/r.width*100));blurControls.y.value=Math.max(0,Math.min(100-+blurControls.h.value,blurDrag.top+(e.clientY-blurDrag.y)/r.height*100));syncBlurHandle();});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>blurHandle.addEventListener(ev,()=>blurDrag=null));syncBlurHandle();
+
 
     // ផ្ទុក Key ដែលបានរក្សាទុកពីមុន ឬបង្កើតប្រអប់ ២ ជាលំនាំដើម
     let storedKeys = [];
@@ -593,6 +607,7 @@
           fd.append('speedFactor', state.speed);
           fd.append('autoBlur', state.blurMode !== 'off' ? 'true' : 'false');
           fd.append('blurPos', (parseFloat(state.blurY) / 100).toFixed(2));
+          fd.append('manualBlurX',(Number(blurControls.x.value)/100).toFixed(3));fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
           fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
           const startResponse = await fetch('/api/dub', { method:'POST', body:fd });
           const started = await startResponse.json();
