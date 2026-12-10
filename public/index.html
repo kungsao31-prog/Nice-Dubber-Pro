@@ -311,43 +311,40 @@
       document.getElementById('splitVideoBtn').disabled = false;
       document.getElementById('processSeriesBtn').disabled = true;
       const originalPreview = document.getElementById('originalVideoPreview');
+      document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងអានព័ត៌មាន និងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
       if (originalPreview) {
         originalPreview.onloadedmetadata = () => {
           const d = Number.isFinite(originalPreview.duration) ? originalPreview.duration : 0;
           const mins = Math.floor(d / 60), secs = Math.floor(d % 60);
           document.getElementById('uploadTileMeta').textContent = (file.size / (1024 * 1024)).toFixed(1) + ' MB • ' + mins + ':' + String(secs).padStart(2,'0');
-        };
-        originalPreview.src = previewObjectUrl; originalPreview.load();
-      }
-      document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
-      previewVideo.onloadedmetadata = () => {
-        if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 7200) {
-          alert('វីដេអូវែងជាង ២ ម៉ោង។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ២ ម៉ោង។');
-          videoFile.value = '';
-          previewVideo.pause();
-          previewVideo.removeAttribute('src');
-          previewVideo.load();
-          document.getElementById('fileNameDisplay').textContent = 'មិនទាន់មានឯកសារជ្រើសរើសទេ';
-          document.getElementById('videoPlaceholder').style.display = 'block';
-          URL.revokeObjectURL(previewObjectUrl);
-          previewObjectUrl = '';
-          return;
-        }
-        /* មិនចាក់វីដេអូដើមទេ៖ ផ្ទាំងចាស់ត្រូវបានដកចេញ */
-        const autoStatus = document.getElementById('autoWorkflowStatus');
-        if (autoStatus) autoStatus.textContent = 'វីដេអូដើមរួចរាល់ — ចាប់ផ្តើមកាត់ជាកង់ៗ...';
-        splitVideoIntoChunks().then(() => {
-          if (!splitChunks.length) return;
-          const readyKeys = storedKeys.map(k => k.trim()).filter(Boolean);
-          if (readyKeys.length) {
-            if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេងម្តងមួយកង់...';
-            processVideoChunks();
-          } else if (autoStatus) {
-            autoStatus.textContent = 'កាត់រួចរាល់! សូមបញ្ចូល Gemini API Key រួចចុចប៊ូតុងបកប្រែ ដើម្បីបន្ត។';
+          if (d > 7200) {
+            alert('វីដេអូវែងជាង ២ ម៉ោង។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ២ ម៉ោង។');
+            videoFile.value = '';
+            originalPreview.pause();
+            originalPreview.removeAttribute('src');
+            originalPreview.load();
+            document.getElementById('fileNameDisplay').textContent = 'មិនទាន់មានឯកសារជ្រើសរើសទេ';
+            document.getElementById('uploadShelf').style.display = 'none';
+            URL.revokeObjectURL(previewObjectUrl);
+            previewObjectUrl = '';
+            return;
           }
-        });
-      };
-      previewVideo.src = previewObjectUrl;
+          const autoStatus = document.getElementById('autoWorkflowStatus');
+          if (autoStatus) autoStatus.textContent = 'វីដេអូដើមរួចរាល់ — ចាប់ផ្តើមកាត់ជាកង់ៗ...';
+          splitVideoIntoChunks().then(() => {
+            if (!splitChunks.length) return;
+            const readyKeys = storedKeys.map(k => k.trim()).filter(Boolean);
+            if (readyKeys.length) {
+              if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេងម្តងមួយកង់...';
+              processVideoChunks();
+            } else if (autoStatus) {
+              autoStatus.textContent = 'កាត់រួចរាល់! សូមបញ្ចូល Gemini API Key រួចចុចប៊ូតុងបកប្រែ ដើម្បីបន្ត។';
+            }
+          });
+        };
+        originalPreview.src = previewObjectUrl;
+        originalPreview.load();
+      }
     });
     previewVideo.addEventListener('timeupdate', () => {
       if (!previewVideo.duration) return;
