@@ -607,6 +607,10 @@
           fd.append('speedFactor', state.speed);
           fd.append('autoBlur', state.blurMode !== 'off' ? 'true' : 'false');
           fd.append('blurPos', (parseFloat(state.blurY) / 100).toFixed(2));
+          fd.append('manualBlurX',(Number(blurControls.x.value)/100).toFixed(3));
+          fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));
+          fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));
+          fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
           fd.append('manualBlurX',(Number(blurControls.x.value)/100).toFixed(3));fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
           fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
           const startResponse = await fetch('/api/dub', { method:'POST', body:fd });
@@ -728,6 +732,10 @@
           fd.append('speedFactor', state.speed);
           fd.append('autoBlur', state.blurMode !== 'off' ? 'true' : 'false');
           fd.append('blurPos', (parseFloat(state.blurY) / 100).toFixed(2));
+          fd.append('manualBlurX',(Number(blurControls.x.value)/100).toFixed(3));
+          fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));
+          fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));
+          fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
           fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
           const response = await fetch('/api/dub', { method: 'POST', body: fd });
           const data = await response.json();
