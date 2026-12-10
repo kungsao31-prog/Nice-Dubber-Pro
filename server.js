@@ -656,7 +656,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           .map(iv => `between(t,${iv.st.toFixed(2)},${iv.en.toFixed(2)})`)
           .join('+');
         filterComplex += `[${currentLabel}]split[base${idx}][crop${idx}];` +
-          `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=20:4[blur${idx}];` +
+          `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=16:4[blur${idx}];` +
           `[base${idx}][blur${idx}]overlay=${g.px}:${g.py}:enable='${enableExpr}'[${nextLabel}];`;
         currentLabel = nextLabel;
       });
