@@ -244,6 +244,7 @@
       const valid = storedKeys.map(k => k.trim()).filter(Boolean);
       localStorage.setItem('nice_dubber_api_key', valid.join(','));
       document.getElementById('keyCountBadge').textContent = `${valid.length} Key ត្រៀមរួច`;
+      maybeAutoProcessSeries();
     }
 
     renderKeySlots();
@@ -267,6 +268,8 @@
       document.getElementById('fileNameDisplay').textContent = file.name;
       document.getElementById('videoPlaceholder').style.display = 'none';
       splitChunks = [];
+      seriesAutoStarted = false;
+      seriesProcessing = false;
       document.getElementById('seriesCount').textContent = '0 កង់';
       document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ចុច “កាត់ស្វ័យប្រវត្តិ” ដើម្បីបង្កើតកង់វីដេអូ។</div>';
       document.getElementById('splitVideoBtn').disabled = false;
@@ -366,7 +369,19 @@
     }
 
     let splitChunks = [];
+    let seriesProcessing = false;
+    let seriesAutoStarted = false;
     const seriesSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    function maybeAutoProcessSeries() {
+      const hasReadyKey = storedKeys.some(k => String(k || '').trim().length >= 20);
+      if (!seriesProcessing && !seriesAutoStarted && splitChunks.length && hasReadyKey) {
+        seriesAutoStarted = true;
+        document.getElementById('autoWorkflowStatus').textContent =
+          'មាន API Key រួចរាល់ — ចាប់ផ្តើមបកប្រែកង់នីមួយៗដោយស្វ័យប្រវត្តិ...';
+        processVideoChunks();
+      }
+    }
 
     function renderSeriesChunks() {
       const track = document.getElementById('seriesTrack');
@@ -421,6 +436,7 @@
         label.textContent = 'កាត់រួចរាល់ — ត្រៀមបកប្រែម្តងមួយកង់';
         const autoStatus = document.getElementById('autoWorkflowStatus');
         if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — កង់ទាំងអស់បានបញ្ជូនទៅផ្ទាំងទី២។';
+        maybeAutoProcessSeries();
       } catch (err) {
         document.getElementById('seriesTrack').textContent = '❌ ' + err.message;
         label.textContent = 'ការកាត់បរាជ័យ'; alert(err.message);
@@ -445,6 +461,7 @@
     }
 
     async function processVideoChunks() {
+      if (seriesProcessing) return;
       const keysArray = storedKeys.map(k => k.trim()).filter(Boolean);
       if (!splitChunks.length) return alert('សូមកាត់វីដេអូជាកង់ៗជាមុនសិន!');
       if (!keysArray.length) return alert('សូមបញ្ចូល Gemini API Key យ៉ាងតិច ១ គ្រាប់!');
@@ -458,6 +475,8 @@
       const statusMsg = document.getElementById('statusMsg');
       const actionBtns = document.getElementById('actionBtns');
       const downloadBtn = document.getElementById('downloadBtn');
+      seriesProcessing = true;
+      seriesAutoStarted = true;
       processBtn.disabled = true; splitBtn.disabled = true; startBtn.disabled = true;
       progressBox.style.display = 'block'; actionBtns.style.display = 'none';
       statusMsg.className = 'status-msg';
@@ -520,6 +539,7 @@
         statusMsg.className = 'status-msg error';
         statusMsg.textContent = err.message + ' (កង់ដែលរួចរាល់ត្រូវបានរក្សាទុកនៅលើ Server បណ្តោះអាសន្ន។)';
       } finally {
+        seriesProcessing = false;
         processBtn.disabled = false; splitBtn.disabled = false; startBtn.disabled = false;
       }
     }
