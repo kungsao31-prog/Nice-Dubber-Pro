@@ -178,7 +178,7 @@
         <div class="series-track" id="seriesTrack">
           <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">រង់ចាំវគ្គទី១ កាត់វីដេអូរួច...</div>
         </div>
-        <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ</button>
+        <button type="button" class="series-process" id="processSeriesBtn" onclick="processSelectedVideos()" disabled>🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ</button>
         <div id="seriesOverallStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:8px">ដំណើរការតាមលំដាប់៖ បកប្រែ → ព្រិលអក្សរបរទេស → អក្សរ/សំឡេងខ្មែរ → ភ្ជាប់ MP4។</div>
       </div>
     </section>
@@ -288,10 +288,56 @@
       topTitleBox.textContent = state.customTitle || '✨ ចំណងជើងរឿងស្វ័យប្រវត្តិ (Auto Title)';
     }
 
+    function processSelectedVideos() {
+      const selected = Array.from(videoFile.files || []);
+      if (selected.length > 1) return startDubbing();
+      return processVideoChunks();
+    }
+
     let previewObjectUrl = '';
     videoFile.addEventListener('change', () => {
-      const file = videoFile.files[0];
+      const files = Array.from(videoFile.files || []);
+      const file = files[0];
       if (!file) return;
+      const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+      if (files.length > 10 || totalBytes > 2 * 1024 * 1024 * 1024) {
+        alert('កំណត់បានអតិបរមា ១០ វីដេអូ និងទំហំសរុបមិនលើស ២GB។');
+        videoFile.value = '';
+        return;
+      }
+      if (files.length > 1) {
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = URL.createObjectURL(file);
+        document.getElementById('fileNameDisplay').textContent = files.length + ' វីដេអូ • ' + (totalBytes / (1024 * 1024)).toFixed(1) + ' MB សរុប';
+        document.getElementById('uploadShelf').style.display = 'block';
+        document.getElementById('uploadFileCount').textContent = files.length + ' ឯកសារ';
+        const grid = document.getElementById('uploadFileGrid');
+        grid.innerHTML = '';
+        files.forEach((f, index) => {
+          const tile = document.createElement('div');
+          tile.className = 'upload-file-tile';
+          const icon = document.createElement('div'); icon.className = 'upload-file-icon'; icon.textContent = '🎬';
+          const name = document.createElement('div'); name.className = 'upload-file-name'; name.textContent = (index + 1) + '. ' + f.name;
+          const meta = document.createElement('div'); meta.className = 'upload-file-meta'; meta.textContent = (f.size / (1024 * 1024)).toFixed(1) + ' MB';
+          tile.append(icon, name, meta); grid.appendChild(tile);
+        });
+        document.getElementById('videoPlaceholder').style.display = 'none';
+        const originalPreview = document.getElementById('originalVideoPreview');
+        if (originalPreview) { originalPreview.src = previewObjectUrl; originalPreview.load(); }
+        splitChunks = [];
+        seriesAutoStarted = false;
+        seriesProcessing = false;
+        document.getElementById('seriesCount').textContent = '0 កង់';
+        document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសច្រើនឯកសារ — នឹងបកប្រែម្តងមួយៗតាមលំដាប់។</div>';
+        document.getElementById('splitVideoBtn').disabled = true;
+        const processBtn = document.getElementById('processSeriesBtn');
+        processBtn.disabled = false;
+        processBtn.textContent = '🚀 ចាប់ផ្តើមបកប្រែ ' + files.length + ' វីដេអូ';
+        document.getElementById('autoWorkflowStatus').textContent = 'ត្រៀមរួច៖ ' + files.length + ' វីដេអូ។ ចុចប៊ូតុងបកប្រែ ដើម្បីដំណើរការម្តងមួយៗ។';
+        return;
+      }
+      document.getElementById('uploadFileCount').textContent = '1 ឯកសារ';
+      document.getElementById('processSeriesBtn').textContent = '🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ';
       if (file.size > 2048 * 1024 * 1024) {
         alert('ឯកសារធំពេក! សូមជ្រើសរើសវីដេអូដែលមានទំហំមិនលើស ២GB។');
         videoFile.value = '';
