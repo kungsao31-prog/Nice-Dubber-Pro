@@ -118,6 +118,11 @@
 
     <section class="series-panel" id="seriesPanel">
       <div class="series-head"><span>២. កាត់វីដេអូជាកង់ៗ មុនបកប្រែ</span><span id="seriesCount">0 កង់</span></div>
+      <div class="original-video-panel" style="margin:8px 0;padding:9px;border:1px solid #24536a;border-radius:12px;background:#071827">
+        <div style="font-size:.8rem;font-weight:700;color:#a5f3fc;margin-bottom:7px">▶ វីដេអូដើម — មើល និងកាត់នៅផ្ទាំងតែមួយ</div>
+        <video id="originalVideoPreview" playsinline controls preload="metadata" style="width:100%;max-height:260px;background:#000;border-radius:9px;display:block"></video>
+        <div id="autoWorkflowStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:7px">ជ្រើសរើសវីដេអូ ដើម្បីចាប់ផ្តើមកាត់ និងបកប្រែស្វ័យប្រវត្តិ។</div>
+      </div>
       <div style="font-size:.7rem;color:#9bb4c5;margin:-2px 0 8px">⚡ កាត់ដោយមិនបម្លែងគុណភាព ដំណើរការលឿន។ ចំណុចកាត់អាចខុសបន្តិចតាម keyframe។</div>
       <div class="series-settings">
         <select id="chunkSeconds">
@@ -334,6 +339,9 @@
       document.getElementById('seriesTrack').innerHTML = '<div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ចុច “កាត់ស្វ័យប្រវត្តិ” ដើម្បីបង្កើតកង់វីដេអូ។</div>';
       document.getElementById('splitVideoBtn').disabled = false;
       document.getElementById('processSeriesBtn').disabled = true;
+      const originalPreview = document.getElementById('originalVideoPreview');
+      if (originalPreview) { originalPreview.src = previewObjectUrl; originalPreview.load(); }
+      document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
       previewVideo.onloadedmetadata = () => {
         if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 4800) {
           alert('វីដេអូវែងជាង ៨០ នាទី។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ៨០ នាទី។');
@@ -348,6 +356,18 @@
           return;
         }
         previewVideo.play().catch(() => {});
+        const autoStatus = document.getElementById('autoWorkflowStatus');
+        if (autoStatus) autoStatus.textContent = 'វីដេអូដើមរួចរាល់ — ចាប់ផ្តើមកាត់ជាកង់ៗ...';
+        splitVideoIntoChunks().then(() => {
+          if (!splitChunks.length) return;
+          const readyKeys = storedKeys.map(k => k.trim()).filter(Boolean);
+          if (readyKeys.length) {
+            if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេងម្តងមួយកង់...';
+            processVideoChunks();
+          } else if (autoStatus) {
+            autoStatus.textContent = 'កាត់រួចរាល់! សូមបញ្ចូល Gemini API Key រួចចុចប៊ូតុងបកប្រែ ដើម្បីបន្ត។';
+          }
+        });
       };
       previewVideo.src = previewObjectUrl;
     });
@@ -466,9 +486,13 @@
         renderSeriesChunks();
         if (!splitChunks.length) throw new Error('មិនមានកង់វីដេអូត្រូវបានបង្កើតទេ');
         label.textContent = 'កាត់រួចរាល់ — ត្រៀមបកប្រែម្តងមួយកង់';
+        const autoStatus = document.getElementById('autoWorkflowStatus');
+        if (autoStatus) autoStatus.textContent = 'កាត់រួចរាល់ — ត្រៀមបកប្រែដោយស្វ័យប្រវត្តិ។';
       } catch (err) {
         document.getElementById('seriesTrack').textContent = '❌ ' + err.message;
         label.textContent = 'ការកាត់បរាជ័យ'; alert(err.message);
+        const autoStatus = document.getElementById('autoWorkflowStatus');
+        if (autoStatus) autoStatus.textContent = 'ការកាត់បរាជ័យ៖ ' + err.message;
       } finally {
         btn.disabled = false; btn.textContent = '⚡ កាត់លឿន';
       }
