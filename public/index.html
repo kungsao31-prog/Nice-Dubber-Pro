@@ -58,7 +58,14 @@
     .blur-overlay-box { position: absolute; left: 6%; width: 88%; height: 40px; top: 74%; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px dashed rgba(34, 243, 200, 0.7); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 0.74rem; font-weight: 700; pointer-events: none; text-shadow: 0 1px 3px #000; }
     .timeline-bar { display: flex; align-items: center; gap: 6px; font-size: 0.7rem; color: #9cb3c9; padding: 0 2px; }
     .timeline-bar input[type="range"] { flex: 1; accent-color: var(--neon-cyan); height: 4px; }
-    .series-panel { background:#0b1422; border:1px solid rgba(34,243,200,.42); border-radius:14px; padding:10px; margin:8px 0 12px; }
+    .series-panel { background:linear-gradient(180deg,#0b1727,#091321); border:1px solid rgba(34,243,200,.5); border-radius:16px; padding:10px; margin:8px 0 12px; box-shadow:0 8px 24px rgba(0,0,0,.22); }
+    .series-panel > .series-head { font-size:.9rem; }
+    .series-panel #originalVideoPreview { max-height:310px!important; width:100%; aspect-ratio:9/16; object-fit:contain; }
+    .series-divider { height:1px; background:linear-gradient(90deg,transparent,rgba(34,243,200,.55),transparent); margin:13px 0 10px; }
+    .translation-workspace { min-width:0; }
+    .translation-workspace .series-head { margin-bottom:5px; }
+    .series-track { min-height:92px; border:1px solid rgba(34,243,200,.16); border-radius:11px; background:rgba(3,10,18,.45); }
+    .series-card { flex-basis:108px; min-width:108px; }
     .series-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--neon-cyan); font-size:.84rem; font-weight:700; margin-bottom:8px; }
     .series-settings { display:grid; grid-template-columns:1fr 1.2fr; gap:7px; align-items:center; }
     .series-settings select { min-width:0; }
@@ -117,9 +124,9 @@
     </div>
 
     <section class="series-panel" id="seriesPanel">
-      <div class="series-head"><span>ផ្ទាំងទី១ — កាត់វីដេអូដើមជាកង់ៗ</span><span id="seriesCount">0 កង់</span></div>
+      <div class="series-head"><span>ផ្ទាំងវីដេអូរួម — Preview • កាត់កង់ • បកប្រែខ្មែរ</span><span id="seriesCount">0 កង់</span></div>
       <div style="background:#05080f;border:1px solid #24536a;border-radius:12px;padding:7px;margin:8px 0">
-        <div style="font-size:.74rem;color:#a5f3fc;margin:0 0 6px">វីដេអូដើម — មើលជាមួយផ្ទាំងកាត់</div>
+        <div style="font-size:.74rem;color:#a5f3fc;margin:0 0 6px">Preview វីដេអូដើម — កាត់ និងត្រួតពិនិត្យក្នុងផ្ទាំងតែមួយ</div>
         <video id="originalVideoPreview" controls playsinline preload="metadata" style="display:block;width:100%;max-height:260px;object-fit:contain;background:#000;border-radius:8px"></video>
       </div>
       <div id="autoWorkflowStatus" style="font-size:.78rem;color:#cbd5e1;margin:8px 0">ជ្រើសរើស MP4។ កម្មវិធីនឹងកាត់ជាកង់ៗដោយស្វ័យប្រវត្តិ។</div>
@@ -136,18 +143,19 @@
         <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="splitProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
       </div>
       <div style="font-size:.72rem;color:#9bb4c5;margin:8px 0">ការកាត់ប្រើ FFmpeg stream copy ដើម្បីរក្សាគុណភាពដើម និងកាត់លឿន។</div>
-    </section>
 
-    <section class="series-panel" id="translationPanel">
-      <div class="series-head"><span>ផ្ទាំងទី២ — បកប្រែ និងបញ្ចូលសំឡេងខ្មែរ</span><span id="translationCount">រង់ចាំកាត់</span></div>
-      <div style="font-size:.76rem;color:#9bb4c5;margin:6px 0 10px">
-        ប្រើ Gemini API Key ដែលបានបញ្ចូលនៅខាងលើ។ កម្មវិធីនឹងបកប្រែកង់នីមួយៗតាមលំដាប់ដោយស្វ័យប្រវត្តិ។
+      <div class="series-divider"></div>
+      <div id="translationPanel" class="translation-workspace">
+        <div class="series-head"><span>ផ្ទាំងទី២ — បកប្រែ និងបញ្ចូលសំឡេងខ្មែរ</span><span id="translationCount">រង់ចាំកាត់</span></div>
+        <div style="font-size:.76rem;color:#9bb4c5;margin:6px 0 10px">
+          កង់ដែលកាត់រួចនឹងបង្ហាញនៅទីនេះ។ ប្រើ Gemini API Key ខាងលើ ដើម្បីបកប្រែតាមលំដាប់។
+        </div>
+        <div class="series-track" id="seriesTrack">
+          <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">កង់ដែលកាត់រួចនឹងបង្ហាញនៅទីនេះ។</div>
+        </div>
+        <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ</button>
+        <div id="seriesOverallStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:8px">ការបកប្រែនឹងដំណើរការតាមលំដាប់ រហូតដល់ចប់។</div>
       </div>
-      <div class="series-track" id="seriesTrack">
-        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">កង់ដែលកាត់រួចនឹងបង្ហាញនៅទីនេះ។</div>
-      </div>
-      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែស្វ័យប្រវត្តិមួយកង់ៗ</button>
-      <div id="seriesOverallStatus" style="font-size:.75rem;color:#cbd5e1;margin-top:8px">ការបកប្រែនឹងដំណើរការតាមលំដាប់ រហូតដល់ចប់។</div>
     </section>
 
     <div id="legacyPreviewCompatibility" style="display:none" aria-hidden="true">
