@@ -71,6 +71,7 @@
     .series-card strong { display:block; color:#eff6ff; font-size:.76rem; margin-top:6px; }
     .series-card small { display:block; color:#9bb4c5; font-size:.68rem; margin-top:3px; overflow-wrap:anywhere; }
     .series-card .series-status { color:#67e8f9; font-weight:700; }
+.chunk-progress {height:7px;background:#07111d;border-radius:8px;overflow:hidden;margin-top:6px;border:1px solid #263e59}.chunk-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s}.chunk-progress-label{display:flex;justify-content:space-between;color:#9bb4c5;font-size:.65rem;margin-top:4px}
     @media(max-width:330px){ .series-track { grid-template-columns:1fr; } }
     .series-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--neon-cyan); font-size:.84rem; font-weight:700; margin-bottom:8px; }
     .series-settings { display:grid; grid-template-columns:1fr 1.2fr; gap:7px; align-items:center; }
@@ -434,7 +435,9 @@
         card.innerHTML = '<video controls preload="metadata" src="' + chunk.url + '"></video>' +
           '<strong>កង់ទី ' + (index + 1) + '</strong>' +
           '<small>' + formatTime(chunk.duration) + '</small>' +
-          '<small class="series-status" id="series-status-' + index + '">រង់ចាំដំណើរការ</small>';
+          '<small class="series-status" id="series-status-' + index + '">រង់ចាំដំណើរការ</small>' +
+          '<div class="chunk-progress"><div class="chunk-progress-fill" id="chunk-fill-' + index + '"></div></div>' +
+          '<div class="chunk-progress-label"><span>វឌ្ឍនភាពកង់នេះ</span><b id="chunk-pct-' + index + '">0%</b></div>';
         track.appendChild(card);
       });
       document.getElementById('processSeriesBtn').disabled = splitChunks.length === 0;
@@ -525,6 +528,8 @@
         for (let i = 0; i < splitChunks.length; i++) {
           const chunk = splitChunks[i];
           document.getElementById('series-status-' + i).textContent = 'កំពុងដំណើរការ...';
+          document.getElementById('chunk-fill-' + i).style.width = '1%';
+          document.getElementById('chunk-pct-' + i).textContent = '1%';
           progressLabel.textContent = 'កំពុងបកប្រែកង់ទី ' + (i + 1) + '/' + splitChunks.length + ' (ម្តងមួយកង់)';
           progressFill.style.width = Math.round((i / splitChunks.length) * 90) + '%';
           progressPercent.textContent = Math.round((i / splitChunks.length) * 90) + '%';
@@ -547,7 +552,10 @@
           const started = await startResponse.json();
           if (!startResponse.ok || !started.success || !started.jobId) throw new Error(started.error || 'មិនអាចចាប់ផ្តើមកង់ទី ' + (i + 1) + ' បានទេ');
           const finished = await waitForDubJob(started.jobId, job => {
-            const overall = Math.min(95, Math.round(((i + (job.progress || 0) / 100) / splitChunks.length) * 90));
+            const chunkPct = Math.max(0, Math.min(100, Number(job.progress) || 0));
+            document.getElementById('chunk-fill-' + i).style.width = chunkPct + '%';
+            document.getElementById('chunk-pct-' + i).textContent = chunkPct + '%';
+            const overall = Math.min(95, Math.round(((i + chunkPct / 100) / splitChunks.length) * 90));
             progressFill.style.width = overall + '%';
             progressPercent.textContent = overall + '%';
             if (job.step) statusMsg.textContent = 'កង់ ' + (i + 1) + '/' + splitChunks.length + ': ' + job.step + ' — រួចរាល់ហើយទើបចាប់ផ្តើមកង់បន្ទាប់';
@@ -556,6 +564,8 @@
           if (!filename) throw new Error('មិនមានឯកសារលទ្ធផលពីកង់ទី ' + (i + 1));
           outputFiles.push(filename);
           document.getElementById('series-status-' + i).textContent = '✅ រួចរាល់';
+          document.getElementById('chunk-fill-' + i).style.width = '100%';
+          document.getElementById('chunk-pct-' + i).textContent = '100%';
           document.getElementById('translationCount').textContent = (i + 1) + '/' + splitChunks.length + ' កង់រួចរាល់';
           document.getElementById('seriesOverallStatus').textContent = 'បានបកប្រែ ' + (i + 1) + ' ក្នុង ' + splitChunks.length + ' កង់។';
         }
