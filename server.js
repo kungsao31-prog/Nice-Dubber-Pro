@@ -258,9 +258,11 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
         const data = await res.json();
         if (!res.ok) {
           lastError = `Key #${kIdx + 1}: ` + (data?.error?.message || `HTTP ${res.status}`);
-          // Model-specific 400/403/404 and rate-limit responses must not stop fallback.
-          // Try the next supported model; only an invalid credential (401) skips this key.
-          if (res.status === 401) break;
+          // Try another model only when this model is not available. Invalid requests
+          // should not be repeated against every model; rate limits move to the next key.
+          if (res.status === 401 || res.status === 403 || res.status === 400) break;
+          if (res.status === 429) break;
+          if (res.status === 404) continue;
           continue;
         }
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
