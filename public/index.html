@@ -93,6 +93,19 @@
     .status-msg.error { color: #f87171; }
     .action-btns { display: none; gap: 8px; margin-top: 10px; }
     .download-btn { flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: #fff; text-align: center; text-decoration: none; padding: 11px; border-radius: 11px; font-weight: 700; font-size: 0.88rem; display: block; }
+
+    /* File shelf inspired by the reference app: dark blue tiles and clear episode-style selection */
+    .upload-shelf { display:none; margin-top:8px; padding:9px; border:1px solid rgba(34,243,200,.38); border-radius:13px; background:linear-gradient(145deg,#0b1a2d,#101c31); }
+    .upload-shelf-head { display:flex; justify-content:space-between; align-items:center; gap:8px; color:var(--neon-cyan); font-size:.78rem; font-weight:700; margin-bottom:8px; }
+    .upload-file-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .upload-file-tile { min-width:0; min-height:86px; display:flex; flex-direction:column; justify-content:space-between; padding:9px; border:1px solid #2b4661; border-radius:10px; background:#111f35; }
+    .upload-file-icon { color:#fb923c; font-size:1.45rem; line-height:1; }
+    .upload-file-name { color:#eff6ff; font-size:.72rem; font-weight:700; overflow-wrap:anywhere; margin-top:7px; }
+    .upload-file-meta { color:#9bb4c5; font-size:.66rem; margin-top:3px; }
+    .upload-file-actions { display:flex; gap:6px; margin-top:8px; }
+    .upload-file-actions button { flex:1; border:1px solid #34516f; border-radius:8px; padding:7px 5px; background:#142943; color:#d9f7f2; font-size:.72rem; font-weight:700; }
+    .upload-file-actions .primary { background:#087fae; border-color:#16b8ed; color:white; }
+    @media (max-width:360px) { .upload-file-grid { grid-template-columns:1fr; } }
   </style>
 </head>
 <body>
@@ -109,6 +122,14 @@
         <span class="file-name" id="fileNameDisplay">មិនទាន់មានឯកសារជ្រើសរើសទេ</span>
         <input type="file" id="videoFile" accept="video/mp4,video/*" hidden />
       </label>
+      <div class="upload-shelf" id="uploadShelf">
+        <div class="upload-shelf-head"><span>📁 វីដេអូដែលបានជ្រើសរើស</span><span id="uploadFileCount">1 ឯកសារ</span></div>
+        <div class="upload-file-grid" id="uploadFileGrid">
+          <div class="upload-file-tile"><div class="upload-file-icon">🎬</div><div class="upload-file-name" id="uploadTileName">វីដេអូដើម</div><div class="upload-file-meta" id="uploadTileMeta">កំពុងអានព័ត៌មាន...</div></div>
+        </div>
+        <div class="upload-file-actions"><button type="button" onclick="document.getElementById('videoFile').click()">＋ ជ្រើសរើសម្តងទៀត</button><button type="button" class="primary" onclick="document.getElementById('originalVideoPreview').scrollIntoView({behavior:'smooth',block:'center'})">▶ មើល Preview</button></div>
+      </div>
+
     </div>
 
     <div class="input-group">
@@ -275,6 +296,9 @@
       if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
       previewObjectUrl = URL.createObjectURL(file);
       document.getElementById('fileNameDisplay').textContent = file.name;
+      document.getElementById('uploadShelf').style.display = 'block';
+      document.getElementById('uploadTileName').textContent = file.name;
+      document.getElementById('uploadTileMeta').textContent = (file.size / (1024 * 1024)).toFixed(1) + ' MB • កំពុងអានរយៈពេល...';
       document.getElementById('videoPlaceholder').style.display = 'none';
       splitChunks = [];
       seriesAutoStarted = false;
@@ -284,7 +308,14 @@
       document.getElementById('splitVideoBtn').disabled = false;
       document.getElementById('processSeriesBtn').disabled = true;
       const originalPreview = document.getElementById('originalVideoPreview');
-      if (originalPreview) { originalPreview.src = previewObjectUrl; originalPreview.load(); }
+      if (originalPreview) {
+        originalPreview.onloadedmetadata = () => {
+          const d = Number.isFinite(originalPreview.duration) ? originalPreview.duration : 0;
+          const mins = Math.floor(d / 60), secs = Math.floor(d % 60);
+          document.getElementById('uploadTileMeta').textContent = (file.size / (1024 * 1024)).toFixed(1) + ' MB • ' + mins + ':' + String(secs).padStart(2,'0');
+        };
+        originalPreview.src = previewObjectUrl; originalPreview.load();
+      }
       document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
       previewVideo.onloadedmetadata = () => {
         if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 7200) {
