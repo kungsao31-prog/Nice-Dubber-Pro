@@ -276,7 +276,7 @@
       if (originalPreview) { originalPreview.src = previewObjectUrl; originalPreview.load(); }
       document.getElementById('autoWorkflowStatus').textContent = 'វីដេអូបានជ្រើសរើស — កំពុងរៀបចំកាត់ស្វ័យប្រវត្តិ...';
       previewVideo.onloadedmetadata = () => {
-        if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 4800) {
+        if (Number.isFinite(previewVideo.duration) && previewVideo.duration > 7200) {
           alert('វីដេអូវែងជាង ២ ម៉ោង។ សូមជ្រើសរើសវីដេអូដែលមានរយៈពេលមិនលើស ២ ម៉ោង។');
           videoFile.value = '';
           previewVideo.pause();
