@@ -74,7 +74,7 @@ app.post('/api/split', upload.single('video'), async (req, res) => {
   const inputPath = req.file && req.file.path;
   try {
     if (!req.file) return res.status(400).json({ success:false, error:'សូមជ្រើសរើសវីដេអូជាមុនសិន!' });
-    const requested = Number(req.body.chunkSeconds || 180);
+    const requested = Number(req.body.chunkSeconds || 300);
     const chunkSeconds = Math.min(600, Math.max(30, Number.isFinite(requested) ? requested : 180));
     const { stdout } = await execFileAsync('ffprobe', ['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',inputPath]);
     const duration = Math.max(1, parseFloat(stdout.trim()) || 1);
@@ -112,8 +112,8 @@ app.post('/api/split', upload.single('video'), async (req, res) => {
           const name = prefix + '_' + String(i).padStart(3,'0') + '.mp4';
           const p = path.join(workRoot,name);
           if (!fs.existsSync(p) || fs.statSync(p).size < 1000) break;
-          const { stdout: partDur } = await execFileAsync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',p]);
-          chunks.push({ name, url:'/api/download/'+name, duration:Number((parseFloat(partDur.trim())||0).toFixed(2)) });
+          const estimatedDuration = Math.max(0, Math.min(chunkSeconds, duration - (i * chunkSeconds)));
+          chunks.push({ name, url:'/api/download/'+name, duration:Number(estimatedDuration.toFixed(2)) });
           splitJobs[jobId].progress = Math.min(99, 96 + Math.round((chunks.length / count) * 3));
         }
         if (!chunks.length) throw new Error('មិនអាចបង្កើតកង់វីដេអូបានទេ។');
