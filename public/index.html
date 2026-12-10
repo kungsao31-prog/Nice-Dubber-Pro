@@ -106,7 +106,7 @@
 
     <div class="input-group">
       <label class="input-label">
-        <span>២. Gemini API Key (លាក់សុវត្ថិភាព)</span>
+        <span>៣. Gemini API Key (បញ្ចូលក្រោយពេលកាត់រួចក៏បាន)</span>
         <span class="key-badge" id="keyCountBadge">0 Key ត្រៀមរួច</span>
       </label>
       <div class="keys-list" id="keysList"></div>
@@ -115,6 +115,28 @@
         <button type="button" class="eye-all-btn" id="toggleAllKeysBtn" onclick="toggleAllKeysVisibility()">👁️ បង្ហាញទាំងអស់</button>
       </div>
     </div>
+
+    <section class="series-panel" id="seriesPanel">
+      <div class="series-head"><span>២. កាត់វីដេអូជាកង់ៗ មុនបកប្រែ</span><span id="seriesCount">0 កង់</span></div>
+      <div style="font-size:.7rem;color:#9bb4c5;margin:-2px 0 8px">⚡ កាត់ដោយមិនបម្លែងគុណភាព ដំណើរការលឿន។ ចំណុចកាត់អាចខុសបន្តិចតាម keyframe។</div>
+      <div class="series-settings">
+        <select id="chunkSeconds">
+          <option value="60">១ នាទី / កង់</option>
+          <option value="120">២ នាទី / កង់</option>
+          <option value="180" selected>៣ នាទី / កង់</option>
+          <option value="300">៥ នាទី / កង់</option>
+        </select>
+        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>⚡ កាត់វីដេអូជាមុន</button>
+      </div>
+      <div id="splitProgress" style="display:none;margin:8px 0;padding:9px;border:1px solid #24536a;border-radius:10px;background:#071827">
+        <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#a5f3fc"><span id="splitProgressLabel">កំពុងកាត់...</span><b id="splitProgressPercent">0%</b></div>
+        <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="splitProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
+      </div>
+      <div class="series-track" id="seriesTrack">
+        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសវីដេអូ រួចចុច “កាត់ស្វ័យប្រវត្តិ”។ កង់នីមួយៗនឹងបង្ហាញនៅទីនេះ។</div>
+      </div>
+      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 ជំហានបន្ទាប់៖ បកប្រែ និងបញ្ចូលសំឡេងម្តងមួយកង់</button>
+    </section>
 
     <div class="studio-frame">
       <div class="left-dock">
@@ -153,28 +175,6 @@
         </div>
       </div>
     </div>
-
-    <section class="series-panel" id="seriesPanel">
-      <div class="series-head"><span>✂️ កាត់វីដេអូជាកង់ៗ (លឿន)</span><span id="seriesCount">0 កង់</span></div>
-      <div style="font-size:.7rem;color:#9bb4c5;margin:-2px 0 8px">⚡ កាត់ដោយមិនបម្លែងគុណភាព ដំណើរការលឿន។ ចំណុចកាត់អាចខុសបន្តិចតាម keyframe។</div>
-      <div class="series-settings">
-        <select id="chunkSeconds">
-          <option value="60">១ នាទី / កង់</option>
-          <option value="120">២ នាទី / កង់</option>
-          <option value="180" selected>៣ នាទី / កង់</option>
-          <option value="300">៥ នាទី / កង់</option>
-        </select>
-        <button type="button" class="series-btn" id="splitVideoBtn" onclick="splitVideoIntoChunks()" disabled>⚡ កាត់លឿន</button>
-      </div>
-      <div id="splitProgress" style="display:none;margin:8px 0;padding:9px;border:1px solid #24536a;border-radius:10px;background:#071827">
-        <div style="display:flex;justify-content:space-between;font-size:.75rem;color:#a5f3fc"><span id="splitProgressLabel">កំពុងកាត់...</span><b id="splitProgressPercent">0%</b></div>
-        <div style="height:8px;background:#183247;border-radius:9px;overflow:hidden;margin-top:7px"><div id="splitProgressFill" style="height:100%;width:0%;background:linear-gradient(90deg,#06b6d4,#22c55e);transition:width .25s"></div></div>
-      </div>
-      <div class="series-track" id="seriesTrack">
-        <div style="font-size:.74rem;color:#8ea5b5;padding:8px 2px">ជ្រើសរើសវីដេអូ រួចចុច “កាត់ស្វ័យប្រវត្តិ”។ កង់នីមួយៗនឹងបង្ហាញនៅទីនេះ។</div>
-      </div>
-      <button type="button" class="series-process" id="processSeriesBtn" onclick="processVideoChunks()" disabled>🚀 បកប្រែ និងបញ្ចូលសំឡេងគ្រប់កង់តាមលំដាប់</button>
-    </section>
 
     <div class="control-drawer" id="controlDrawer">
       <div class="drawer-title" id="drawerTitle">⚙️ ចំណងជើងរឿង & ការកំណត់រហ័ស</div>
@@ -221,7 +221,7 @@
       <div style="font-size:.68rem;color:#8ea5b5;margin-top:7px">អាចបម្លែង MP4 / WEBM / MP3 កាត់ដើម-ចុង និងបង្រួមទំហំវីដេអូ។</div>
     </section>
 
-    <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()">🚀 ចាប់ផ្តើមបកប្រែ និងបញ្ចូលសំឡេង</button>
+    <button type="button" class="start-btn" id="startBtn" onclick="startDubbing()" style="display:none" aria-hidden="true">បកប្រែតែមួយឯកសារ</button>
 
     <div class="progress-box" id="progressBox">
       <div class="progress-header"><span id="progressLabel">កំពុងដំណើរការ...</span><span id="progressPercent">0%</span></div>
