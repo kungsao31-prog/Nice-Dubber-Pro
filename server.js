@@ -411,7 +411,7 @@ app.post('/api/human-voice-dub', upload.fields([{ name: 'video', maxCount: 1 }, 
     const filter = mixOriginal
       ? '[1:a]volume=1.0,adelay=' + delay + '|' + delay + '[human];[0:a][human]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]'
       : '[1:a]adelay=' + delay + '|' + delay + '[aout]';
-    const args = ['-y','-threads','1','-i',videoFile.path,'-i',voiceFile.path,'-filter_complex',filter,'-map','0:v:0','-map','[aout]','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',outputPath];
+    const args = ['-y','-threads','1','-i',videoFile.path,'-i',voiceFile.path,'-filter_complex',filter,'-map','0:v:0','-map','[aout]','-c:v','copy','-c:a','aac','-b:a','192k','-movflags','+faststart',outputPath];
     await execFileAsync('ffmpeg', args, { timeout:7200000, maxBuffer:10*1024*1024 });
     if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size < 1000) throw new Error('មិនអាចបង្កើតវីដេអូសំឡេងមនុស្សបានទេ។');
     res.json({ success:true, downloadUrl:'/api/download/' + outputName, fileName:outputName });
