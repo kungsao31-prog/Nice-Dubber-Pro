@@ -624,8 +624,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
       // Expand horizontally to cover the full original subtitle line, including
       // OCR under-detection at the first/last Chinese characters.
-      const horizontalPad = Math.max(0.06, rawW * 0.13);
-      const verticalPad = Math.max(0.025, rawH * 0.16);
+      // Add a wider safety margin because low-resolution OCR can clip the
+      // first/last Chinese glyphs and subtitle strokes. Keep each row separate.
+      const horizontalPad = Math.max(0.09, rawW * 0.18);
+      const verticalPad = Math.max(0.045, rawH * 0.28);
       const bx = Math.max(0, Math.min(0.98, rawX - horizontalPad));
       const by = Math.max(0, Math.min(0.98, rawY - verticalPad));
       const bw = Math.max(0.04, Math.min(1 - bx, rawW + horizontalPad * 2));
@@ -681,7 +683,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           .join('+');
         // Small OCR boxes need a smaller blur radius; large fixed radii can
         // exceed FFmpeg's chroma-plane limit and abort the entire MP4 render.
-        const blurRadius = Math.max(1, Math.min(12, Math.floor(Math.min(g.pw, g.ph) / 4) - 1));
+        const blurRadius = Math.max(2, Math.min(20, Math.floor(Math.min(g.pw, g.ph) / 3)));
         filterComplex += `[${currentLabel}]split[base${idx}][crop${idx}];` +
           `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=${blurRadius}:2[blur${idx}];` +
           `[base${idx}][blur${idx}]overlay=${g.px}:${g.py}:enable='${enableExpr}'[${nextLabel}];`;
