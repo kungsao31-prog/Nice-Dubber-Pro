@@ -311,33 +311,25 @@ function splitShortCues(cues) {
 function groupBlurBoxes(boxes) {
   const groups = [];
   for (const b of boxes) {
+    // Only combine detections that refer to the same text line/position.
+    // Keep vertically stacked subtitle lines as separate blur rectangles.
     const found = groups.find(g =>
-      Math.abs(g.px - b.px) <= 35 &&
-      Math.abs(g.py - b.py) <= 35 &&
-      Math.abs(g.pw - b.pw) <= 50 &&
-      Math.abs(g.ph - b.ph) <= 35
+      Math.abs(g.px - b.px) <= 10 &&
+      Math.abs(g.py - b.py) <= 8 &&
+      Math.abs(g.pw - b.pw) <= 18 &&
+      Math.abs(g.ph - b.ph) <= 10
     );
     if (found) {
-      const minX = Math.min(found.px, b.px);
-      const minY = Math.min(found.py, b.py);
-      const maxX = Math.max(found.px + found.pw, b.px + b.pw);
-      const maxY = Math.max(found.py + found.ph, b.py + b.ph);
-      found.px = minX;
-      found.py = minY;
-      found.pw = maxX - minX;
-      found.ph = maxY - minY;
       found.intervals.push({ st: b.st, en: b.en });
     } else {
       groups.push({
-        px: b.px,
-        py: b.py,
-        pw: b.pw,
-        ph: b.ph,
+        px: b.px, py: b.py, pw: b.pw, ph: b.ph,
         intervals: [{ st: b.st, en: b.en }]
       });
     }
   }
-  return groups.slice(0, 6); // កំណត់អតិបរមាត្រឹម 6 ស្រទាប់ដើម្បីការពារ RAM 512MB
+  // Do not truncate detections: each independent text row needs its own mask.
+  return groups;
 }
 
 async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
@@ -519,6 +511,7 @@ async function processJob(jobId, inputPath, config) {
 
 ច្បាប់តឹងរ៉ឹង៖
 1. "box": គឺជា [x, y, w, h] គិតជាភាគរយពី 0.0 ដល់ 1.0 នៃអេក្រង់ 9:16 ដែលគ្រប **ជិតឈឹងពីលើតួអក្សរចិន ឬអង់គ្លេសទាំងមូល** ដោយ x=គែមឆ្វេង, y=គែមលើបង្អស់នៃតួអក្សរ, w=ទទឹងទាំងមូល, h=កម្ពស់ទាំងមូល។
+1.1. ចាប់អក្សរតាមចំនួនជួរពិតប្រាកដ៖ បើអក្សរមាន ១ ជួរ ត្រូវបង្កើត cue ១ និង box ១; បើមាន ២ ជួរដាច់ពីគ្នា ត្រូវបង្កើត cue ២ ដោយ box ដាច់ដោយឡែកសម្រាប់ជួរនីមួយៗ។ កុំរួម box ពីរជាន់ជាប្រអប់ធំតែមួយ។ កុំបង្កើត box ពេញទទឹងអេក្រង់ លុះត្រាតែអក្សរពិតជាពេញទទឹង។
 2. "start" និង "end": គិតជាវិនាទីចាប់ពី 0.0 នៃកំណាត់វីដេអូនេះ ត្រូវចំពេលដែលអក្សរចិន/អង់គ្លេសនោះលោតចេញ និងបាត់ទៅវិញ។
 3. "speak": ដាក់ true បើជាពាក្យសន្ទនាដែលត្រូវបញ្ចូលសំឡេងខ្មែរ និងដាក់ false បើជាអក្សរណែនាំតួអង្គ ចំណងជើងរឿង ឬលេខកូដរឿង។
 4. "khmer": បកប្រែជាភាសាខ្មែរធម្មជាតិ ខ្លីៗ (អតិបរមា ៣៤ តួអក្សរក្នុង ១ ឃ្លា)។
@@ -579,20 +572,6 @@ async function processJob(jobId, inputPath, config) {
 
     saveJob(jobId, { ...loadJob(jobId), progress: 88, step: 'កំពុងបិទព្រិលជិតឈឹង និងដាក់អក្សរខ្មែរធំច្បាស់ពីលើ...' });
 
-    // Add the user-positioned blur rectangle for the full video duration.
-    if (config.autoBlur) {
-      const bx = Math.max(0, Math.min(0.98, config.manualBlurX));
-      const by = Math.max(0, Math.min(0.98, config.manualBlurY));
-      const bw = Math.max(0.02, Math.min(1 - bx, config.manualBlurW));
-      const bh = Math.max(0.02, Math.min(1 - by, config.manualBlurH));
-      blurBoxes.push({
-        st: 0, en: totalDuration,
-        px: Math.round(bx * 720), py: Math.round(by * 1280),
-        pw: Math.max(32, Math.round(bw * 720)),
-        ph: Math.max(32, Math.round(bh * 1280))
-      });
-    }
-
     const assFilePath = path.join(workDir, 'subtitles.ass');
     let assScript = `[Script Info]
 ScriptType: v4.00+
@@ -627,17 +606,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const rawW = Number(box[2]);
       const rawH = Number(box[3]);
 
-      let bx, bw;
-      if (rawW > 0.30) {
-        bw = Math.min(0.94, Math.max(0.88, rawW + 0.18));
-        bx = Math.max(0.03, (1.0 - bw) / 2);
-      } else {
-        bx = Math.max(0.02, rawX - 0.03);
-        bw = Math.min(0.96 - bx, rawW + 0.06);
-      }
-
-      const by = Math.max(0.05, Math.min(0.90, rawY - 0.025));
-      const bh = Math.max(0.085, Math.min(0.95 - by, rawH + 0.045));
+      // Tight padding around each detected line; never expand a short line
+      // into a full-width blur strip.
+      const bx = Math.max(0.01, Math.min(0.98, rawX - 0.012));
+      const by = Math.max(0.01, Math.min(0.98, rawY - 0.012));
+      const bw = Math.max(0.025, Math.min(0.99 - bx, rawW + 0.024));
+      const bh = Math.max(0.025, Math.min(0.99 - by, rawH + 0.024));
 
       const px = Math.round(bx * 720);
       const py = Math.round(by * 1280);
