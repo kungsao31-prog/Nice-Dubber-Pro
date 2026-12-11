@@ -491,7 +491,8 @@
         cutProgressFill.style.width = '100%';
         cutStatusText.textContent = `✅ កាត់វីដេអូពិតរួចរាល់! បាន ${chunks.length} កង់ ហើយបញ្ជូនទៅវគ្គបកប្រែ។`;
         renderChunks();
-        runAutoDubbingQueue();
+        if (document.querySelector('input[name="dubVoiceMode"]:checked').value === 'ai') runAutoDubbingQueue();
+        else dubStatusBadge.textContent = 'រង់ចាំថតសំឡេងមនុស្សពិត';
       } catch (err) {
         cutStatusText.textContent = '❌ កាត់វីដេអូមិនបានសម្រេច: ' + (err.message || 'មិនស្គាល់មូលហេតុ');
         alert(cutStatusText.textContent);
