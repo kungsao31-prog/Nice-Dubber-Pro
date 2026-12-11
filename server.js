@@ -252,7 +252,8 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
-            generationConfig: { temperature: 0.15 }
+            // Let current Gemini Flash models use their default generation settings.
+          // Older custom temperature values can trigger HTTP 400 on newer model families.
           })
         });
         const data = await res.json();
@@ -260,9 +261,11 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
           lastError = `Key #${kIdx + 1}: ` + (data?.error?.message || `HTTP ${res.status}`);
           // Try another model only when this model is not available. Invalid requests
           // should not be repeated against every model; rate limits move to the next key.
-          if (res.status === 401 || res.status === 403 || res.status === 400) break;
+          if (res.status === 401 || res.status === 403) break;
           if (res.status === 429) break;
-          if (res.status === 404) continue;
+          // A 400 can be model-specific (for example, an unsupported generation
+          // setting); try the next compatible model before giving up on this key.
+          if (res.status === 400 || res.status === 404) continue;
           continue;
         }
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
