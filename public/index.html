@@ -476,13 +476,9 @@
       isDubbing = true;
       startDubBtn.disabled = true;
       dubStatusBadge.textContent = 'កំពុងបកប្រែ និងបញ្ចូលសំឡេងខ្មែរ...';
+      // អនុញ្ញាតឱ្យប្រើ GEMINI_API_KEY ដែលបានកំណត់នៅ Backend/Render
+      // បើគ្មាន Key ក្នុងប្រអប់ UI ក៏ឱ្យ Backend ពិនិត្យ Environment Key ដែរ។
       const apiKeys = keys.map(k => String(k || '').trim()).filter(k => k.length > 10);
-      if (apiKeys.length === 0) {
-        isDubbing = false; startDubBtn.disabled = false;
-        dubStatusBadge.textContent = 'ត្រូវការបញ្ចូល Gemini API Key';
-        alert('សូមបញ្ចូល Gemini API Key នៅផ្នែកខាងលើ រួចសាកល្បងម្តងទៀត។');
-        return;
-      }
       for (let i = 0; i < chunks.length; i++) {
         const ch = chunks[i];
         if (ch.status === 'done') continue;
