@@ -634,7 +634,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const pw = Math.max(32, Math.min(720 - px, Math.floor((bw * 720) / 2) * 2));
       const ph = Math.max(32, Math.min(1280 - py, Math.floor((bh * 1280) / 2) * 2));
 
-      blurBoxes.push({ st, en, px, py, pw, ph });
+      if (config.autoBlur) blurBoxes.push({ st, en, px, py, pw, ph });
 
       if (config.burnSub && c.khmer) {
         const cleanLine = c.khmer.replace(/[\r\n{}]/g, ' ').trim();
@@ -647,7 +647,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
 
     // Add the user's moved/resized manual mask alongside the automatic OCR masks.
-    if (config.autoBlur && config.manualBlurEnabled) {
+    if (config.manualBlurEnabled) {
       const mw = Math.max(0.02, Math.min(1, config.manualBlurW));
       const mh = Math.max(0.02, Math.min(1, config.manualBlurH));
       const mx = Math.max(0, Math.min(1 - mw, config.manualBlurX));
@@ -666,7 +666,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     let filterComplex = `[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`;
 
-    if (config.autoBlur && blurBoxes.length > 0) {
+    if (blurBoxes.length > 0) {
       const groupedOverlays = groupBlurBoxes(blurBoxes);
       let currentLabel = 'v0';
       filterComplex += `[${currentLabel}];`;
