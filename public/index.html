@@ -158,7 +158,12 @@
           <label style="font-size:.72rem;color:#a5f3fc">លើ-ក្រោម <input id="blurYControl" type="range" min="0" max="90" value="72" style="width:100%"></label>
           <label style="font-size:.72rem;color:#a5f3fc">ទទឹង <input id="blurWControl" type="range" min="15" max="100" value="88" style="width:100%"></label>
           <label style="font-size:.72rem;color:#a5f3fc">កម្ពស់ <input id="blurHControl" type="range" min="3" max="30" value="9" style="width:100%"></label>
-        </div><div style="font-size:.68rem;color:#9bb4c5;margin-top:5px">អូសប្រអប់លើ Preview ឬប្រើគ្រាប់រំកិលដើម្បីកំណត់តំបន់ព្រិល។</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+          <label style="display:flex;gap:6px;align-items:center;font-size:.72rem;color:#a5f3fc"><input id="manualBlurToggle" type="checkbox" style="accent-color:#22f3c8"> បើកព្រិលដោយដៃ</label>
+          <button id="resetManualBlur" type="button" style="padding:6px 9px;border:1px solid #22f3c8;border-radius:7px;background:#102638;color:#d9f7f2;font-size:.7rem">កំណត់ឡើងវិញ</button>
+        </div>
+        <div style="font-size:.68rem;color:#9bb4c5;margin-top:5px">អូសប្រអប់លើ Preview ឬប្រើគ្រាប់រំកិលដើម្បីកំណត់តំបន់ព្រិល។ អ្នកអាចបើក/បិទព្រិលដោយដៃបាន។</div>
       </div>
       <div id="autoWorkflowStatus" style="font-size:.78rem;color:#cbd5e1;margin:8px 0">ជ្រើសរើស MP4។ កម្មវិធីនឹងកាត់ជាកង់ៗដោយស្វ័យប្រវត្តិ។</div>
       <div class="series-settings">
@@ -217,11 +222,15 @@
     const keysListEl = document.getElementById('keysList');
     let keysVisible = false;
     const blurHandle=document.getElementById('manualBlurHandle'), blurStage=document.getElementById('previewDragStage');
-    const blurControls={x:document.getElementById('blurXControl'),y:document.getElementById('blurYControl'),w:document.getElementById('blurWControl'),h:document.getElementById('blurHControl')}; let blurDrag=null, manualBlurTouched=false;
+    const blurControls={x:document.getElementById('blurXControl'),y:document.getElementById('blurYControl'),w:document.getElementById('blurWControl'),h:document.getElementById('blurHControl')};
+    const manualBlurToggle=document.getElementById('manualBlurToggle'), resetManualBlur=document.getElementById('resetManualBlur');
+    let blurDrag=null, manualBlurTouched=false;
+    manualBlurToggle.addEventListener('change',()=>{manualBlurTouched=manualBlurToggle.checked;});
+    resetManualBlur.addEventListener('click',()=>{blurControls.x.value=6;blurControls.y.value=72;blurControls.w.value=88;blurControls.h.value=9;manualBlurTouched=false;manualBlurToggle.checked=false;syncBlurHandle();});
     function clampBlurControls(){blurControls.x.value=Math.min(+blurControls.x.value,100-+blurControls.w.value);blurControls.y.value=Math.min(+blurControls.y.value,100-+blurControls.h.value);}
     function syncBlurHandle(){clampBlurControls();blurHandle.style.left=blurControls.x.value+'%';blurHandle.style.top=blurControls.y.value+'%';blurHandle.style.width=blurControls.w.value+'%';blurHandle.style.height=blurControls.h.value+'%';}
-    Object.values(blurControls).forEach(el=>el.addEventListener('input',()=>{manualBlurTouched=true;syncBlurHandle();}));
-    blurHandle.addEventListener('pointerdown',e=>{e.preventDefault();manualBlurTouched=true;blurDrag={x:e.clientX,y:e.clientY,left:+blurControls.x.value,top:+blurControls.y.value};blurHandle.setPointerCapture(e.pointerId);});
+    Object.values(blurControls).forEach(el=>el.addEventListener('input',()=>{manualBlurTouched=true;manualBlurToggle.checked=true;syncBlurHandle();}));
+    blurHandle.addEventListener('pointerdown',e=>{e.preventDefault();manualBlurTouched=true;manualBlurToggle.checked=true;blurDrag={x:e.clientX,y:e.clientY,left:+blurControls.x.value,top:+blurControls.y.value};blurHandle.setPointerCapture(e.pointerId);});
     blurHandle.addEventListener('pointermove',e=>{if(!blurDrag)return;const r=blurStage.getBoundingClientRect();blurControls.x.value=Math.max(0,Math.min(100-+blurControls.w.value,blurDrag.left+(e.clientX-blurDrag.x)/r.width*100));blurControls.y.value=Math.max(0,Math.min(100-+blurControls.h.value,blurDrag.top+(e.clientY-blurDrag.y)/r.height*100));manualBlurTouched=true;syncBlurHandle();});
     ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>blurHandle.addEventListener(ev,()=>blurDrag=null));syncBlurHandle();
 
