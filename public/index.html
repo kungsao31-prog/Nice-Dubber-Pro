@@ -142,6 +142,34 @@
       <div class="meta" id="cutStatusText" style="margin-top:4px;">រង់ចាំជ្រើសរើសវីដេអូ...</div>
     </div>
 
+    <!-- Voice mode selector and human microphone recording -->
+    <div class="card" id="voiceModeCard">
+      <h2>🎙️ របៀបបញ្ចូលសំឡេង ២ ប្រភេទ</h2>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0;">
+        <input type="radio" name="dubVoiceMode" value="ai" checked /> សំឡេង AI បកប្រែដោយស្វ័យប្រវត្តិ
+      </label>
+      <label style="display:flex;gap:8px;align-items:center;margin:10px 0;">
+        <input type="radio" name="dubVoiceMode" value="human" /> សំឡេងមនុស្សពិតថតតាមមីក្រូហ្វូន
+      </label>
+      <div id="humanVoicePanel" hidden style="border:1px solid #2b8eea;border-radius:12px;padding:12px;margin-top:10px;">
+        <p class="meta">ជ្រើសវីដេអូដើមមួយ រួចថតសំឡេងខ្មែររបស់អ្នកឱ្យគ្របដណ្ដប់រយៈពេលវីដេអូ។ សំឡេងដែលបានថតនឹងត្រូវដាក់ជាសំឡេងពិត មិនប្រើ TTS។</p>
+        <div class="row" style="gap:8px;flex-wrap:wrap;">
+          <button type="button" id="recordHumanBtn">🔴 ចាប់ផ្តើមថតសំឡេង</button>
+          <button type="button" id="stopHumanBtn" class="secondary" disabled>⏹ បញ្ឈប់ថត</button>
+          <span id="humanRecordStatus" class="meta">មិនទាន់ថត</span>
+        </div>
+        <audio id="humanVoicePreview" controls style="width:100%;margin-top:8px;display:none;"></audio>
+        <label style="display:block;margin-top:10px;">ចាប់ផ្តើមបញ្ចូលនៅវិនាទី
+          <input id="humanVoiceStart" type="number" min="0" max="7200" value="0" style="width:100%;margin-top:5px;" />
+        </label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+          <input id="mixOriginalAudio" type="checkbox" /> លាយជាមួយសំឡេងដើម (បើមិនធីក សំឡេងដើមនឹងត្រូវជំនួស)
+        </label>
+        <button type="button" id="exportHumanVoiceBtn" class="success" style="width:100%;margin-top:12px;" disabled>🎬 បញ្ចូលសំឡេងមនុស្សពិតក្នុងវីដេអូ និងទាញយក MP4</button>
+        <div id="humanExportStatus" class="meta" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
     <!-- 4. Stage 2 Auto Translate & Dubbing + Download -->
     <div class="card">
       <div class="header">
@@ -598,6 +626,94 @@
       chunks.forEach((_, idx) => {
         setTimeout(() => window.downloadChunk(idx), idx * 400);
       });
+    });
+
+    // Human microphone voice recording and muxing
+    let humanRecorder = null;
+    let humanVoiceChunks = [];
+    let humanVoiceBlob = null;
+    let humanVoiceStream = null;
+    const recordHumanBtn = document.getElementById('recordHumanBtn');
+    const stopHumanBtn = document.getElementById('stopHumanBtn');
+    const humanVoicePreview = document.getElementById('humanVoicePreview');
+    const humanRecordStatus = document.getElementById('humanRecordStatus');
+    const exportHumanVoiceBtn = document.getElementById('exportHumanVoiceBtn');
+    const humanExportStatus = document.getElementById('humanExportStatus');
+    const humanVoicePanel = document.getElementById('humanVoicePanel');
+    document.querySelectorAll('input[name="dubVoiceMode"]').forEach(el => {
+      el.addEventListener('change', () => {
+        const human = document.querySelector('input[name="dubVoiceMode"]:checked').value === 'human';
+        humanVoicePanel.hidden = !human;
+        startDubBtn.disabled = human;
+        dubStatusBadge.textContent = human ? 'របៀបសំឡេងមនុស្សពិត' : 'របៀបសំឡេង AI';
+      });
+    });
+    recordHumanBtn.addEventListener('click', async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+          throw new Error('កម្មវិធីរុករកនេះមិនគាំទ្រការថតមីក្រូហ្វូនទេ។ សូមប្រើ Chrome និងអនុញ្ញាត Microphone។');
+        }
+        humanVoiceStream = await navigator.mediaDevices.getUserMedia({audio:true});
+        humanVoiceChunks = [];
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+        humanRecorder = new MediaRecorder(humanVoiceStream, mime ? {mimeType:mime} : undefined);
+        humanRecorder.ondataavailable = e => { if (e.data && e.data.size) humanVoiceChunks.push(e.data); };
+        humanRecorder.onstop = () => {
+          humanVoiceBlob = new Blob(humanVoiceChunks, {type:humanRecorder.mimeType || 'audio/webm'});
+          humanVoicePreview.src = URL.createObjectURL(humanVoiceBlob);
+          humanVoicePreview.style.display = 'block';
+          humanRecordStatus.textContent = '✅ ថតរួចរាល់ • ' + Math.round(humanVoiceBlob.size/1024) + ' KB';
+          exportHumanVoiceBtn.disabled = false;
+          if (humanVoiceStream) humanVoiceStream.getTracks().forEach(t => t.stop());
+          humanVoiceStream = null;
+        };
+        humanRecorder.start(500);
+        recordHumanBtn.disabled = true;
+        stopHumanBtn.disabled = false;
+        exportHumanVoiceBtn.disabled = true;
+        humanRecordStatus.textContent = '🔴 កំពុងថត... សូមនិយាយចូលមីក្រូហ្វូន';
+      } catch (err) {
+        humanRecordStatus.textContent = '❌ ' + (err.message || 'មិនអាចចាប់មីក្រូហ្វូនបាន');
+      }
+    });
+    stopHumanBtn.addEventListener('click', () => {
+      if (humanRecorder && humanRecorder.state !== 'inactive') humanRecorder.stop();
+      recordHumanBtn.disabled = false;
+      stopHumanBtn.disabled = true;
+    });
+    exportHumanVoiceBtn.addEventListener('click', async () => {
+      if (!videos.length || !humanVoiceBlob) {
+        humanExportStatus.textContent = 'សូមជ្រើសរើសវីដេអូ និងថតសំឡេងជាមុនសិន។';
+        return;
+      }
+      const video = videos[0];
+      exportHumanVoiceBtn.disabled = true;
+      humanExportStatus.textContent = 'កំពុងបញ្ចូលសំឡេងមនុស្សពិតទៅក្នុងវីដេអូ...';
+      try {
+        let videoBlob = video.fileObj;
+        if (!(videoBlob instanceof Blob)) {
+          const response = await fetch(video.url);
+          if (!response.ok) throw new Error('មិនអាចអានវីដេអូដើមបានទេ');
+          videoBlob = await response.blob();
+        }
+        const form = new FormData();
+        form.append('video', videoBlob, video.name || 'video.mp4');
+        form.append('voice', humanVoiceBlob, 'human-voice.webm');
+        form.append('startAt', String(document.getElementById('humanVoiceStart').value || 0));
+        form.append('mixOriginal', String(document.getElementById('mixOriginalAudio').checked));
+        const response = await fetch('/api/human-voice-dub', {method:'POST',body:form});
+        const result = await response.json();
+        if (!response.ok || !result.success || !result.downloadUrl) throw new Error(result.error || 'បញ្ចូលសំឡេងបរាជ័យ');
+        const a = document.createElement('a');
+        a.href = result.downloadUrl;
+        a.download = result.fileName || 'NiceDubber_HumanVoice.mp4';
+        document.body.appendChild(a); a.click(); a.remove();
+        humanExportStatus.textContent = '✅ រួចរាល់! បានបង្កើត MP4 ជាមួយសំឡេងមនុស្សពិត។';
+      } catch (err) {
+        humanExportStatus.textContent = '❌ ' + (err.message || 'មានបញ្ហា');
+      } finally {
+        exportHumanVoiceBtn.disabled = false;
+      }
     });
 
     // PWA Install prompt
