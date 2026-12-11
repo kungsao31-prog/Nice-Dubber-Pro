@@ -510,7 +510,7 @@ async function processJob(jobId, inputPath, config) {
 }
 
 ច្បាប់តឹងរ៉ឹង៖
-1. "box": គឺជា [x, y, w, h] គិតជាភាគរយពី 0.0 ដល់ 1.0 នៃអេក្រង់ 9:16 ដែលគ្រប **ជិតឈឹងពីលើតួអក្សរចិន ឬអង់គ្លេសទាំងមូល** ដោយ x=គែមឆ្វេង, y=គែមលើបង្អស់នៃតួអក្សរ, w=ទទឹងទាំងមូល, h=កម្ពស់ទាំងមូល។
+1. "box": គឺជា [x, y, w, h] គិតជាភាគរយពី 0.0 ដល់ 1.0 នៃអេក្រង់ 9:16។ ត្រូវវាស់ប្រអប់ជុំវិញអក្សរចិន/អង់គ្លេសទាំងមូលពីគែមឆ្វេងបំផុតដល់គែមស្តាំបំផុត រួមទាំងចន្លោះរវាងតួអក្សរ និងសញ្ញាវណ្ណយុត្តិ។ កុំចាប់តែតួអក្សរកណ្ដាល ឬមួយផ្នែក។ បន្ថែមចន្លោះសុវត្ថិភាពតិចតួចជុំវិញប្រអប់ ដើម្បីកុំឱ្យអក្សរដើមនៅសល់ក្រៅព្រិល។ x=គែមឆ្វេង, y=គែមលើ, w=ទទឹងទាំងមូល, h=កម្ពស់ទាំងមូល។
 1.1. ចាប់អក្សរតាមចំនួនជួរពិតប្រាកដ៖ បើអក្សរមាន ១ ជួរ ត្រូវបង្កើត cue ១ និង box ១; បើមាន ២ ជួរដាច់ពីគ្នា ត្រូវបង្កើត cue ២ ដោយ box ដាច់ដោយឡែកសម្រាប់ជួរនីមួយៗ។ កុំរួម box ពីរជាន់ជាប្រអប់ធំតែមួយ។ កុំបង្កើត box ពេញទទឹងអេក្រង់ លុះត្រាតែអក្សរពិតជាពេញទទឹង។
 2. "start" និង "end": គិតជាវិនាទីចាប់ពី 0.0 នៃកំណាត់វីដេអូនេះ ត្រូវចំពេលដែលអក្សរចិន/អង់គ្លេសនោះលោតចេញ និងបាត់ទៅវិញ។
 3. "speak": ដាក់ true បើជាពាក្យសន្ទនាដែលត្រូវបញ្ចូលសំឡេងខ្មែរ និងដាក់ false បើជាអក្សរណែនាំតួអង្គ ចំណងជើងរឿង ឬលេខកូដរឿង។
@@ -618,12 +618,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         values[1] + values[3] <= 1.05;
       const [rawX, rawY, rawW, rawH] = validBox ? values : fallbackBox;
 
-      // Tight padding around each detected line; clamp every value so a
-      // malformed OCR box can never create NaN/negative/out-of-frame FFmpeg crops.
-      const bx = Math.max(0, Math.min(0.98, rawX - 0.012));
-      const by = Math.max(0, Math.min(0.98, rawY - 0.012));
-      const bw = Math.max(0.025, Math.min(1 - bx, rawW + 0.024));
-      const bh = Math.max(0.025, Math.min(1 - by, rawH + 0.024));
+      // Expand horizontally to cover the full original subtitle line, including
+      // OCR under-detection at the first/last Chinese characters.
+      const horizontalPad = Math.max(0.045, rawW * 0.10);
+      const verticalPad = Math.max(0.012, rawH * 0.08);
+      const bx = Math.max(0, Math.min(0.98, rawX - horizontalPad));
+      const by = Math.max(0, Math.min(0.98, rawY - verticalPad));
+      const bw = Math.max(0.025, Math.min(1 - bx, rawW + horizontalPad * 2));
+      const bh = Math.max(0.025, Math.min(1 - by, rawH + verticalPad * 2));
 
       // Keep crop coordinates and dimensions even for yuv420p compatibility.
       const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
