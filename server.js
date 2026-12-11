@@ -613,10 +613,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const bw = Math.max(0.025, Math.min(0.99 - bx, rawW + 0.024));
       const bh = Math.max(0.025, Math.min(0.99 - by, rawH + 0.024));
 
-      const px = Math.round(bx * 720);
-      const py = Math.round(by * 1280);
-      const pw = Math.max(32, Math.round(bw * 720));
-      const ph = Math.max(32, Math.round(bh * 1280));
+      // Keep crop coordinates and dimensions even for yuv420p compatibility.
+      const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
+      const py = Math.max(0, Math.min(1278, Math.floor((by * 1280) / 2) * 2));
+      const pw = Math.max(32, Math.min(720 - px, Math.floor((bw * 720) / 2) * 2));
+      const ph = Math.max(32, Math.min(1280 - py, Math.floor((bh * 1280) / 2) * 2));
 
       blurBoxes.push({ st, en, px, py, pw, ph });
 
@@ -647,8 +648,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const enableExpr = g.intervals
           .map(iv => `between(t,${iv.st.toFixed(2)},${iv.en.toFixed(2)})`)
           .join('+');
+        // Small OCR boxes need a smaller blur radius; large fixed radii can
+        // exceed FFmpeg's chroma-plane limit and abort the entire MP4 render.
+        const blurRadius = Math.max(1, Math.min(12, Math.floor(Math.min(g.pw, g.ph) / 4) - 1));
         filterComplex += `[${currentLabel}]split[base${idx}][crop${idx}];` +
-          `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=16:4[blur${idx}];` +
+          `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=${blurRadius}:2[blur${idx}];` +
           `[base${idx}][blur${idx}]overlay=${g.px}:${g.py}:enable='${enableExpr}'[${nextLabel}];`;
         currentLabel = nextLabel;
       });
