@@ -287,7 +287,9 @@ function extractJsonObject(text) {
   let candidate = source.slice(first, last + 1);
   try { return JSON.parse(candidate); } catch (err) {
     candidate = candidate.replace(/,\s*([}\\]])/g, '$1');
-    throw new Error('AI JSON ខូចទម្រង់៖ ' + err.message);
+    try { return JSON.parse(candidate); } catch (repairError) {
+      throw new Error('AI JSON ខូចទម្រង់៖ ' + err.message);
+    }
   }
 }
 async function parseAIJsonWithRepair(rawText, apiKeys, model) {
