@@ -648,10 +648,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
     // Add the user's moved/resized manual mask alongside the automatic OCR masks.
     if (config.autoBlur && config.manualBlurEnabled) {
-      const mx = Math.max(0, Math.min(0.98, config.manualBlurX));
-      const my = Math.max(0, Math.min(0.98, config.manualBlurY));
-      const mw = Math.max(0.02, Math.min(1 - mx, config.manualBlurW));
-      const mh = Math.max(0.02, Math.min(1 - my, config.manualBlurH));
+      const mw = Math.max(0.02, Math.min(1, config.manualBlurW));
+      const mh = Math.max(0.02, Math.min(1, config.manualBlurH));
+      const mx = Math.max(0, Math.min(1 - mw, config.manualBlurX));
+      const my = Math.max(0, Math.min(1 - mh, config.manualBlurY));
       const px = Math.max(0, Math.min(718, Math.floor((mx * 720) / 2) * 2));
       const py = Math.max(0, Math.min(1278, Math.floor((my * 1280) / 2) * 2));
       const pw = Math.max(32, Math.min(720 - px, Math.floor((mw * 720) / 2) * 2));
