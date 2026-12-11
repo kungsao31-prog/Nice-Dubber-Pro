@@ -405,14 +405,15 @@
 
       videos.forEach((v, vIdx) => {
         const totalDur = v.duration > 0 ? v.duration : chunkSec;
-        const count = Math.max(1, Math.ceil(totalDur / chunkSec));
+        const count = 1; // One real upload per source video; backend scans long videos in 3-minute AI segments.
         for (let c = 0; c < count; c++) {
-          const start = c * chunkSec;
-          const end = Math.min(totalDur, (c + 1) * chunkSec);
+          const start = 0;
+          const end = totalDur;
           chunks.push({
             id: `${vIdx + 1}-${c + 1}`,
             videoName: v.name,
             videoUrl: v.url,
+            videoFile: v.fileObj,
             partLabel: `វីដេអូ ${vIdx + 1} • កង់ទី ${c + 1}/${count}`,
             timeRange: `${formatTime(start)} - ${formatTime(end)}`,
             blur: { ...v.blur },
@@ -447,7 +448,7 @@
           ? '✅ រួចរាល់ 100%'
           : ch.status === 'working'
             ? `⏳ កំពុងបកប្រែ & បញ្ចូលសំឡេង... ${ch.pct}%`
-            : '🕒 រង់ចាំជួរ';
+            : (ch.status === 'error' ? '❌ បរាជ័យ: ' + (ch.error || 'មិនស្គាល់មូលហេតុ') : '🕒 រង់ចាំជួរ');
         div.innerHTML = `
           <div class="chunk-top">
             <div>
@@ -474,27 +475,78 @@
       if (isDubbing || chunks.length === 0) return;
       isDubbing = true;
       startDubBtn.disabled = true;
-            dubStatusBadge.textContent = 'កំពុងបកប្រែស្វ័យប្រវត្តិ...';
-
+      dubStatusBadge.textContent = 'កំពុងបកប្រែ និងបញ្ចូលសំឡេងខ្មែរ...';
+      const apiKeys = keys.map(k => String(k || '').trim()).filter(k => k.length > 10);
+      if (apiKeys.length === 0) {
+        isDubbing = false; startDubBtn.disabled = false;
+        dubStatusBadge.textContent = 'ត្រូវការបញ្ចូល Gemini API Key';
+        alert('សូមបញ្ចូល Gemini API Key នៅផ្នែកខាងលើ រួចសាកល្បងម្តងទៀត។');
+        return;
+      }
       for (let i = 0; i < chunks.length; i++) {
-        if (chunks[i].status === 'done') continue;
-        chunks[i].status = 'working';
-        for (let p = 10; p <= 100; p += 15) {
-          chunks[i].pct = Math.min(100, p);
-          renderChunks();
-          await new Promise(r => setTimeout(r, 180));
+        const ch = chunks[i];
+        if (ch.status === 'done') continue;
+        ch.status = 'working'; ch.pct = 2; renderChunks();
+        try {
+          let sourceBlob;
+          let filename = ch.videoName || ('video_' + (i + 1) + '.mp4');
+          if (ch.videoFile instanceof Blob) {
+            sourceBlob = ch.videoFile;
+          } else {
+            const sourceResponse = await fetch(ch.videoUrl);
+            if (!sourceResponse.ok) throw new Error('មិនអាចអានវីដេអូដើមបានទេ (HTTP ' + sourceResponse.status + ')');
+            sourceBlob = await sourceResponse.blob();
+          }
+          const form = new FormData();
+          form.append('video', sourceBlob, filename);
+          form.append('apiKeys', JSON.stringify(apiKeys));
+          form.append('autoTitle', 'true');
+          form.append('autoBlur', 'true');
+          form.append('burnSub', 'true');
+          form.append('voiceMode', 'dual');
+          form.append('speedFactor', '1.0');
+          if (ch.blur) {
+            form.append('manualBlurEnabled', 'true');
+            form.append('manualBlurX', String(ch.blur.left / 100));
+            form.append('manualBlurY', String(ch.blur.top / 100));
+            form.append('manualBlurW', String(ch.blur.width / 100));
+            form.append('manualBlurH', String(ch.blur.height / 100));
+          }
+          ch.pct = 5; renderChunks();
+          const submitResponse = await fetch('/api/dub', { method: 'POST', body: form });
+          const submitData = await submitResponse.json();
+          if (!submitResponse.ok || !submitData.success || !submitData.jobId) {
+            throw new Error(submitData.error || ('Server មិនទទួលវីដេអូ (HTTP ' + submitResponse.status + ')'));
+          }
+          const jobId = submitData.jobId;
+          let finished = false;
+          const startedAt = Date.now();
+          while (!finished) {
+            await new Promise(resolve => setTimeout(resolve, 4000));
+            const statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), { cache: 'no-store' });
+            const job = await statusResponse.json();
+            if (!statusResponse.ok || job.status === 'error') throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
+            ch.pct = Math.max(5, Math.min(99, Number(job.progress) || ch.pct));
+            ch.step = job.step || 'កំពុងដំណើរការ...';
+            renderChunks();
+            if (job.status === 'done' && job.downloadUrl) {
+              ch.downloadUrl = job.downloadUrl;
+              ch.detectedTitle = job.detectedTitle || '';
+              ch.status = 'done'; ch.pct = 100; finished = true;
+            }
+            if (Date.now() - startedAt > 7200000) throw new Error('ដំណើរការលើស ២ ម៉ោង សូមពិនិត្យ Server');
+          }
+        } catch (err) {
+          ch.status = 'error'; ch.error = err && err.message ? err.message : 'មានបញ្ហាក្នុងការបកប្រែ';
         }
-        chunks[i].status = 'done';
-        chunks[i].pct = 100;
-        chunks[i].downloadUrl = chunks[i].videoUrl;
         renderChunks();
       }
-
       isDubbing = false;
       startDubBtn.disabled = false;
-      dubStatusBadge.textContent = '✅ បកប្រែរួចអស់ 100%';
+      const failed = chunks.filter(c => c.status === 'error').length;
+      const done = chunks.filter(c => c.status === 'done').length;
+      dubStatusBadge.textContent = failed ? ('បាន ' + done + ' រួចរាល់ • បរាជ័យ ' + failed) : '✅ បកប្រែរួចរាល់ ' + done + '/' + chunks.length;
     }
-
     startDubBtn.addEventListener('click', runAutoDubbingQueue);
 
     window.downloadChunk = (idx) => {
