@@ -516,6 +516,7 @@
           : ch.status === 'working'
             ? `⏳ កំពុងបកប្រែ & បញ្ចូលសំឡេង... ${ch.pct}%`
             : (ch.status === 'error' ? '❌ បរាជ័យ: ' + (ch.error || 'មិនស្គាល់មូលហេតុ') : '🕒 រង់ចាំជួរ');
+        const humanStatus = ch.humanStatus || 'មិនទាន់ថត';
         div.innerHTML = `
           <div class="chunk-top">
             <div>
@@ -525,10 +526,13 @@
             <span class="status-tag ${ch.status}">${statusText}</span>
           </div>
           <div class="progress-bar"><div class="progress-fill" style="width:${ch.pct}%"></div></div>
-          <div class="row" style="justify-content:flex-end; margin-top:4px;">
-            <button type="button" class="success" ${ch.status !== 'done' ? 'disabled' : ''} onclick="downloadChunk(${idx})">
-              ⬇️ ទាញយកកង់នេះ (.mp4)
-            </button>
+          <div class="meta" style="margin-top:8px;">🎙️ សំឡេងមនុស្សពិត៖ ${humanStatus}</div>
+          <audio id="humanPreview_${idx}" controls style="width:100%;margin-top:6px;${ch.humanVoiceUrl ? '' : 'display:none;'}" src="${ch.humanVoiceUrl || ''}"></audio>
+          <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" onclick="startChunkRecording(${idx})" ${ch.recording ? 'disabled' : ''}>🔴 ថតកង់នេះ</button>
+            <button type="button" class="secondary" onclick="stopChunkRecording(${idx})" ${ch.recording ? '' : 'disabled'}>⏹ បញ្ឈប់</button>
+            <button type="button" class="success" onclick="exportHumanChunk(${idx})" ${ch.humanVoiceBlob ? '' : 'disabled'}>🎬 បញ្ចូលសំឡេង និង MP4</button>
+            <button type="button" class="success" onclick="downloadChunk(${idx})" ${ch.status !== 'done' ? 'disabled' : ''}>⬇️ ទាញយកកង់ AI</button>
           </div>
         `;
         chunksList.appendChild(div);
@@ -628,6 +632,77 @@
         setTimeout(() => window.downloadChunk(idx), idx * 400);
       });
     });
+
+    // Per-chunk human voice recording and export.
+    const chunkRecorders = new Map();
+    window.startChunkRecording = async (idx) => {
+      const ch = chunks[idx];
+      if (!ch) return;
+      try {
+        if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('សូមប្រើ Chrome និងអនុញ្ញាត Microphone។');
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+        const recorder = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
+        const parts = [];
+        recorder.ondataavailable = e => { if (e.data?.size) parts.push(e.data); };
+        recorder.onstop = () => {
+          ch.humanVoiceBlob = new Blob(parts, {type:recorder.mimeType || 'audio/webm'});
+          if (ch.humanVoiceUrl) URL.revokeObjectURL(ch.humanVoiceUrl);
+          ch.humanVoiceUrl = URL.createObjectURL(ch.humanVoiceBlob);
+          ch.humanStatus = 'ថតរួចរាល់ • ' + Math.round(ch.humanVoiceBlob.size/1024) + ' KB';
+          ch.recording = false;
+          stream.getTracks().forEach(t => t.stop());
+          renderChunks();
+        };
+        ch.recording = true;
+        ch.humanStatus = 'កំពុងថត...';
+        chunkRecorders.set(idx, recorder);
+        recorder.start(500);
+        renderChunks();
+      } catch(err) {
+        ch.recording = false;
+        ch.humanStatus = 'បរាជ័យ: ' + (err.message || 'មិនអាចថតបាន');
+        renderChunks();
+      }
+    };
+    window.stopChunkRecording = (idx) => {
+      const ch = chunks[idx], recorder = chunkRecorders.get(idx);
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
+      if (ch) ch.humanStatus = 'កំពុងរក្សាទុកសំឡេង...';
+    };
+    window.exportHumanChunk = async (idx) => {
+      const ch = chunks[idx];
+      if (!ch?.humanVoiceBlob) return;
+      const btnStatus = ch.humanStatus;
+      ch.humanStatus = 'កំពុងបញ្ចូលសំឡេងមនុស្សពិត...';
+      renderChunks();
+      try {
+        let videoBlob = ch.videoFile;
+        if (!(videoBlob instanceof Blob)) {
+          const response = await fetch(ch.videoUrl);
+          if (!response.ok) throw new Error('មិនអាចអានកង់វីដេអូនេះបានទេ');
+          videoBlob = await response.blob();
+        }
+        const form = new FormData();
+        form.append('video', videoBlob, ch.videoName || ('chunk_' + (idx+1) + '.mp4'));
+        form.append('voice', ch.humanVoiceBlob, 'human-voice-chunk-' + (idx+1) + '.webm');
+        form.append('startAt', '0');
+        form.append('mixOriginal', 'false');
+        const response = await fetch('/api/human-voice-dub', {method:'POST',body:form});
+        const result = await response.json();
+        if (!response.ok || !result.success || !result.downloadUrl) throw new Error(result.error || 'បញ្ចូលសំឡេងបរាជ័យ');
+        ch.humanDownloadUrl = result.downloadUrl;
+        ch.humanFileName = result.fileName || ('NiceDubber_Human_' + (idx+1) + '.mp4');
+        ch.humanStatus = '✅ បានបញ្ចូលសំឡេងពិតរួចរាល់';
+        const a = document.createElement('a');
+        a.href = ch.humanDownloadUrl;
+        a.download = ch.humanFileName;
+        document.body.appendChild(a); a.click(); a.remove();
+      } catch(err) {
+        ch.humanStatus = '❌ ' + (err.message || 'មានបញ្ហា');
+      }
+      renderChunks();
+    };
 
     // Human microphone voice recording and muxing
     let humanRecorder = null;
