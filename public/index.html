@@ -151,6 +151,19 @@
       <label style="display:flex;gap:8px;align-items:center;margin:10px 0;">
         <input type="radio" name="dubVoiceMode" value="human" /> សំឡេងមនុស្សពិតថតតាមមីក្រូហ្វូន
       </label>
+      <div id="aiVoiceLibraryPanel" style="border:1px solid #2b8eea;border-radius:12px;padding:12px;margin-top:10px;">
+        <h3 style="margin:0 0 8px;color:#7dd3fc;">🎭 Voice Library • សំឡេងតួអង្គ</h3>
+        <div class="meta">ជ្រើសសំឡេងប្រុស ស្រី ក្មេង ចាស់ និងកំប្លែង។ AI នឹងចាត់តួអង្គតាមភេទ អាយុ និងអារម្មណ៍សន្ទនា។ សំឡេងនេះជាសំឡេង AI; សំឡេងមនុស្សពិតនៅតែថតតាមមីក្រូហ្វូន។</div>
+        <div class="row" style="margin:10px 0;"><button type="button" id="loadVoiceLibraryBtn" class="secondary">🔄 ទាញសំឡេងពី Voice Library</button><span id="voiceLibraryStatus" class="meta">រង់ចាំភ្ជាប់ API Key</span></div>
+        <div id="voiceSelectors" style="display:grid;grid-template-columns:1fr;gap:8px;">
+          <label>👨 តួប្រុស <select id="voiceMale" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">សំឡេងប្រុសលំនាំដើម</option></select></label>
+          <label>👩 តួស្រី <select id="voiceFemale" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">សំឡេងស្រីលំនាំដើម</option></select></label>
+          <label>🧒 តួក្មេង <select id="voiceChild" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
+          <label>👴 តួចាស់ <select id="voiceElderly" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
+          <label>😂 តួកំប្លែង <select id="voiceComedy" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
+        </div>
+        <audio id="voiceSamplePlayer" controls style="width:100%;margin-top:8px;display:none;"></audio>
+      </div>
       <div id="humanVoicePanel" hidden style="border:1px solid #2b8eea;border-radius:12px;padding:12px;margin-top:10px;">
         <p class="meta">ជ្រើសវីដេអូដើមមួយ រួចថតសំឡេងខ្មែររបស់អ្នកឱ្យគ្របដណ្ដប់រយៈពេលវីដេអូ។ សំឡេងដែលបានថតនឹងត្រូវដាក់ជាសំឡេងពិត មិនប្រើ TTS។</p>
         <div class="row" style="gap:8px;flex-wrap:wrap;">
@@ -218,6 +231,39 @@
     let chunkMinutes = 5;
     let chunks = [];
     let isDubbing = false;
+    const voiceSlots = { male:'voiceMale', female:'voiceFemale', child:'voiceChild', elderly:'voiceElderly', comedy:'voiceComedy' };
+    Object.values(voiceSlots).forEach(id => document.getElementById(id).addEventListener('change', () => {
+      const values = {}; Object.entries(voiceSlots).forEach(([slot,key]) => values[slot] = document.getElementById(key).value || '');
+      localStorage.setItem('ndp_voice_ids', JSON.stringify(values));
+    }));
+    document.getElementById('loadVoiceLibraryBtn').addEventListener('click', async () => {
+      const status = document.getElementById('voiceLibraryStatus'); status.textContent = 'កំពុងទាញសំឡេង...';
+      try {
+        const response = await fetch('/api/voice-library', {cache:'no-store'}); const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || 'Voice Library មិនអាចប្រើបាន');
+        const saved = JSON.parse(localStorage.getItem('ndp_voice_ids') || '{}');
+        Object.entries(voiceSlots).forEach(([slot,id]) => {
+          const select = document.getElementById(id); const fallback = slot==='male'?'សំឡេងប្រុសលំនាំដើម':slot==='female'?'សំឡេងស្រីលំនាំដើម':'ប្រើតាមភេទតួអង្គ';
+          select.innerHTML=''; const empty=document.createElement('option'); empty.value=''; empty.textContent=fallback; select.appendChild(empty);
+          (data.voices || []).forEach(v => {
+            const labels=v.labels||{}; const gender=String(labels.gender||'').toLowerCase(); const age=String(labels.age||'').toLowerCase();
+            const desc=(String(v.name||'')+' '+String(v.description||'')+' '+String(labels.description||'')).toLowerCase();
+            if(slot==='male' && gender && gender!=='male') return;
+            if(slot==='female' && gender && gender!=='female') return;
+            if(slot==='child' && age && !/young|child|teen/.test(age)) return;
+            if(slot==='elderly' && age && !/old|middle-aged|senior/.test(age)) return;
+            if(slot==='comedy' && !/comedy|funny|humor|playful/.test(desc)) return;
+            const option=document.createElement('option'); option.value=v.voice_id; option.textContent=v.name+(labels.gender?' • '+labels.gender:'')+(labels.age?' • '+labels.age:''); option.dataset.preview=v.preview_url||''; select.appendChild(option);
+          });
+          if(saved[slot] && Array.from(select.options).some(o=>o.value===saved[slot])) select.value=saved[slot];
+        });
+        status.textContent='បានទាញ '+(data.voices||[]).length+' សំឡេង';
+      } catch(err) { status.textContent='❌ '+(err.message||'Voice Library error'); }
+    });
+    document.getElementById('voiceSelectors').addEventListener('change',e=>{
+      if(!e.target.matches('select')) return; const option=e.target.selectedOptions[0]; const player=document.getElementById('voiceSamplePlayer');
+      if(option && option.dataset.preview){player.src=option.dataset.preview;player.style.display='block';player.play().catch(()=>{});}
+    });
 
     // --- API Keys Management ---
     const keysContainer = document.getElementById('keysContainer');
@@ -571,6 +617,7 @@
           form.append('autoBlur', 'true');
           form.append('burnSub', 'true');
           form.append('voiceMode', 'dual');
+          form.append('voiceIds', localStorage.getItem('ndp_voice_ids') || '{}');
           form.append('speedFactor', '1.0');
           if (ch.blur) {
             form.append('manualBlurEnabled', 'true');
