@@ -62,6 +62,19 @@ function sanitizeModel(m) {
 
 app.get('/api/health', (req, res) => res.status(200).json({ ok: true, status: 'live' }));
 
+// ElevenLabs voice library; keep the API key on the server.
+app.get('/api/voice-library', async (req, res) => {
+  const apiKey = process.env.ELEVENLABS_API_KEY || '';
+  if (!apiKey) return res.status(503).json({ success:false, error:'មិនទាន់កំណត់ ELEVENLABS_API_KEY នៅ Render Environment ទេ។' });
+  try {
+    const response = await fetch('https://api.elevenlabs.io/v2/voices?page_size=100&include_total_count=false', { headers:{ 'xi-api-key':apiKey } });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data?.detail?.message || data?.detail || data?.message || ('ElevenLabs HTTP ' + response.status));
+    const voices = (Array.isArray(data.voices) ? data.voices : []).map(v => ({ voice_id:v.voice_id, name:v.name || 'Voice', category:v.category || '', labels:v.labels || {}, description:v.description || '', preview_url:v.preview_url || '' })).filter(v => v.voice_id);
+    res.json({ success:true, voices, has_more:!!data.has_more, next_page_token:data.next_page_token || null });
+  } catch (err) { res.status(502).json({ success:false, error:'មិនអាចទាញ Voice Library បាន៖ ' + (err.message || 'API error') }); }
+});
+
 app.get('/api/download/:filename', (req, res) => {
   const safeName = path.basename(req.params.filename);
   const filePath = path.join(workRoot, safeName);
@@ -356,11 +369,19 @@ function groupBlurBoxes(boxes) {
   return groups;
 }
 
-async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0') {
+async function synthesizeKhmerTTS(text, voiceType, outPath, speed = '1.0', elevenVoiceId = '') {
   const cleanText = text.replace(/\[.*?\]/g, '').replace(/["'*#]/g, '').trim();
   if (!cleanText) return false;
   const voice = voiceType === 'male' ? 'km-KH-PisethNeural' : 'km-KH-SreymomNeural';
   const ratePct = Math.round((parseFloat(speed || 1.0) - 1.0) * 100);
+  const elevenKey = process.env.ELEVENLABS_API_KEY || '';
+  if (elevenKey && elevenVoiceId) {
+    try {
+      const response = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + encodeURIComponent(elevenVoiceId) + '?output_format=mp3_44100_128', { method:'POST', headers:{ 'xi-api-key':elevenKey, 'Content-Type':'application/json' }, body:JSON.stringify({ text:cleanText, model_id:'eleven_v4', language_code:'km', voice_settings:{ stability:0.48, similarity_boost:0.78, style:0.25, speed:Math.max(0.7,Math.min(1.2,parseFloat(speed || 1) || 1)), use_speaker_boost:true } }), signal:AbortSignal.timeout(90000) });
+      if (response.ok) { const audio = Buffer.from(await response.arrayBuffer()); if (audio.length > 200) { fs.writeFileSync(outPath,audio); return true; } }
+      else console.warn('ElevenLabs TTS failed; using Edge TTS fallback:',response.status,(await response.text().catch(()=>'' )).slice(0,300));
+    } catch(e) { console.warn('ElevenLabs unavailable; using Edge TTS fallback:',e.message); }
+  }
   const rateStr = (ratePct >= 0 ? '+' : '') + ratePct + '%';
 
   try {
@@ -464,7 +485,8 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
       voiceMode: req.body.voiceMode || 'dual',
       speedFactor: req.body.speedFactor || '1.0',
       apiKeys: parsedKeys,
-      model: sanitizeModel(req.body.model)
+      model: sanitizeModel(req.body.model),
+      voiceIds: (() => { try { const x = JSON.parse(req.body.voiceIds || '{}'); return x && typeof x === 'object' ? x : {}; } catch(e) { return {}; } })()
     };
     saveJob(jobId, {
       status: 'processing',
@@ -605,9 +627,13 @@ async function processJob(jobId, inputPath, config) {
       if (i % 10 === 0) {
         saveJob(jobId, { ...loadJob(jobId), progress: 55 + Math.round((i / cues.length) * 20) });
       }
-      const isMale = config.voiceMode === 'male' || (config.voiceMode === 'dual' && String(c.gender).toUpperCase() === 'M');
+      const gender = String(c.gender || '').toUpperCase();
+      const age = String(c.age || '').toLowerCase();
+      const style = String(c.style || '').toLowerCase();
+      const slot = style.includes('comedy') || style.includes('funny') ? 'comedy' : age.includes('child') || age.includes('kid') ? 'child' : age.includes('elder') || age.includes('old') ? 'elderly' : gender === 'M' ? 'male' : 'female';
+      const selectedVoiceId = config.voiceIds[slot] || config.voiceIds[gender === 'M' ? 'male' : 'female'] || '';
       const clipPath = path.join(workDir, `tts_${i}.mp3`);
-      const ok = await synthesizeKhmerTTS(c.khmer, isMale ? 'male' : 'female', clipPath, config.speedFactor);
+      const ok = await synthesizeKhmerTTS(c.khmer, gender === 'M' ? 'male' : 'female', clipPath, config.speedFactor, selectedVoiceId);
       if (ok) ttsClips.push({ path: clipPath, startMs: Math.round(Number(c.start || 0) * 1000) });
     }
 
