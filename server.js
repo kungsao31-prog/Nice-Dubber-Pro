@@ -410,6 +410,7 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
       manualBlurY: Math.max(0, Math.min(0.90, parseFloat(req.body.manualBlurY || '0.72'))),
       manualBlurW: Math.max(0.15, Math.min(1, parseFloat(req.body.manualBlurW || '0.88'))),
       manualBlurH: Math.max(0.03, Math.min(0.30, parseFloat(req.body.manualBlurH || '0.09'))),
+      manualBlurEnabled: req.body.manualBlurEnabled === 'true',
       burnSub: req.body.burnSub !== 'false',
       voiceMode: req.body.voiceMode || 'dual',
       speedFactor: req.body.speedFactor || '1.0',
@@ -643,6 +644,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         const enAss = formatSecToAssTime(en);
         assScript += `Dialogue: 2,${stAss},${enAss},KhmerBox,,0,0,0,,{\\fnNoto Sans Khmer\\an5\\pos(${centerX},${centerY})}${cleanLine}\n`;
       }
+    }
+
+    // Add the user's moved/resized manual mask alongside the automatic OCR masks.
+    if (config.autoBlur && config.manualBlurEnabled) {
+      const mx = Math.max(0, Math.min(0.98, config.manualBlurX));
+      const my = Math.max(0, Math.min(0.98, config.manualBlurY));
+      const mw = Math.max(0.02, Math.min(1 - mx, config.manualBlurW));
+      const mh = Math.max(0.02, Math.min(1 - my, config.manualBlurH));
+      const px = Math.max(0, Math.min(718, Math.floor((mx * 720) / 2) * 2));
+      const py = Math.max(0, Math.min(1278, Math.floor((my * 1280) / 2) * 2));
+      const pw = Math.max(32, Math.min(720 - px, Math.floor((mw * 720) / 2) * 2));
+      const ph = Math.max(32, Math.min(1280 - py, Math.floor((mh * 1280) / 2) * 2));
+      blurBoxes.push({ st: 0, en: totalDuration, px, py, pw, ph });
     }
 
     fs.writeFileSync(assFilePath, '\uFEFF' + assScript, 'utf8');
