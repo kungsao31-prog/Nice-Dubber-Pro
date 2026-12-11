@@ -712,7 +712,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           .join('+');
         // Small OCR boxes need a smaller blur radius; large fixed radii can
         // exceed FFmpeg's chroma-plane limit and abort the entire MP4 render.
-        const blurRadius = Math.max(2, Math.min(20, Math.floor(Math.min(g.pw, g.ph) / 3)));
+        const blurRadius = Math.max(2, Math.min(18, Math.floor(Math.min(g.pw, g.ph) / 3)));
         filterComplex += `[${currentLabel}]split[base${idx}][crop${idx}];` +
           `[crop${idx}]crop=${g.pw}:${g.ph}:${g.px}:${g.py},boxblur=${blurRadius}:2[blur${idx}];` +
           `[base${idx}][blur${idx}]overlay=${g.px}:${g.py}:enable='${enableExpr}'[${nextLabel}];`;
