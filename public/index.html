@@ -217,11 +217,11 @@
     const keysListEl = document.getElementById('keysList');
     let keysVisible = false;
     const blurHandle=document.getElementById('manualBlurHandle'), blurStage=document.getElementById('previewDragStage');
-    const blurControls={x:document.getElementById('blurXControl'),y:document.getElementById('blurYControl'),w:document.getElementById('blurWControl'),h:document.getElementById('blurHControl')}; let blurDrag=null;
+    const blurControls={x:document.getElementById('blurXControl'),y:document.getElementById('blurYControl'),w:document.getElementById('blurWControl'),h:document.getElementById('blurHControl')}; let blurDrag=null, manualBlurTouched=false;
     function syncBlurHandle(){blurHandle.style.left=blurControls.x.value+'%';blurHandle.style.top=blurControls.y.value+'%';blurHandle.style.width=blurControls.w.value+'%';blurHandle.style.height=blurControls.h.value+'%';}
-    Object.values(blurControls).forEach(el=>el.addEventListener('input',syncBlurHandle));
-    blurHandle.addEventListener('pointerdown',e=>{e.preventDefault();blurDrag={x:e.clientX,y:e.clientY,left:+blurControls.x.value,top:+blurControls.y.value};blurHandle.setPointerCapture(e.pointerId);});
-    blurHandle.addEventListener('pointermove',e=>{if(!blurDrag)return;const r=blurStage.getBoundingClientRect();blurControls.x.value=Math.max(0,Math.min(100-+blurControls.w.value,blurDrag.left+(e.clientX-blurDrag.x)/r.width*100));blurControls.y.value=Math.max(0,Math.min(100-+blurControls.h.value,blurDrag.top+(e.clientY-blurDrag.y)/r.height*100));syncBlurHandle();});
+    Object.values(blurControls).forEach(el=>el.addEventListener('input',()=>{manualBlurTouched=true;syncBlurHandle();}));
+    blurHandle.addEventListener('pointerdown',e=>{e.preventDefault();manualBlurTouched=true;blurDrag={x:e.clientX,y:e.clientY,left:+blurControls.x.value,top:+blurControls.y.value};blurHandle.setPointerCapture(e.pointerId);});
+    blurHandle.addEventListener('pointermove',e=>{if(!blurDrag)return;const r=blurStage.getBoundingClientRect();blurControls.x.value=Math.max(0,Math.min(100-+blurControls.w.value,blurDrag.left+(e.clientX-blurDrag.x)/r.width*100));blurControls.y.value=Math.max(0,Math.min(100-+blurControls.h.value,blurDrag.top+(e.clientY-blurDrag.y)/r.height*100));manualBlurTouched=true;syncBlurHandle();});
     ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>blurHandle.addEventListener(ev,()=>blurDrag=null));syncBlurHandle();
 
 
@@ -611,7 +611,9 @@
           fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));
           fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));
           fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
+          fd.append('manualBlurEnabled',manualBlurTouched ? 'true' : 'false');
           fd.append('manualBlurX',(Number(blurControls.x.value)/100).toFixed(3));fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
+          fd.append('manualBlurEnabled',manualBlurTouched ? 'true' : 'false');
           fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
           const startResponse = await fetch('/api/dub', { method:'POST', body:fd });
           const started = await startResponse.json();
@@ -736,6 +738,7 @@
           fd.append('manualBlurY',(Number(blurControls.y.value)/100).toFixed(3));
           fd.append('manualBlurW',(Number(blurControls.w.value)/100).toFixed(3));
           fd.append('manualBlurH',(Number(blurControls.h.value)/100).toFixed(3));
+          fd.append('manualBlurEnabled',manualBlurTouched ? 'true' : 'false');
           fd.append('burnSub', state.subtitleOn ? 'true' : 'false');
           const response = await fetch('/api/dub', { method: 'POST', body: fd });
           const data = await response.json();
