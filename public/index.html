@@ -396,47 +396,80 @@
       }
       startCutBtn.disabled = true;
       chunks = [];
+      cutProgressFill.style.width = '0%';
       const chunkSec = chunkMinutes * 60;
-      let progress = 0;
+      let completedVideos = 0;
+      try {
+        for (let vIdx = 0; vIdx < videos.length; vIdx++) {
+          const v = videos[vIdx];
+          cutStatusText.textContent = `កំពុងបញ្ជូនវីដេអូ ${vIdx + 1}/${videos.length} ទៅកាត់ជាកង់ពិត...`;
+          let sourceBlob;
+          if (v.fileObj instanceof Blob) {
+            sourceBlob = v.fileObj;
+          } else {
+            const sourceResponse = await fetch(v.url);
+            if (!sourceResponse.ok) throw new Error('មិនអាចទាញយកវីដេអូដើមបានទេ: ' + v.name);
+            sourceBlob = await sourceResponse.blob();
+          }
+          const form = new FormData();
+          form.append('video', sourceBlob, v.name || `video_${vIdx + 1}.mp4`);
+          form.append('chunkSeconds', String(chunkSec));
+          const submit = await fetch('/api/split', { method: 'POST', body: form });
+          const data = await submit.json();
+          if (!submit.ok || !data.success || !data.jobId) {
+            throw new Error(data.error || 'Server មិនអាចចាប់ផ្តើមកាត់វីដេអូបានទេ');
+          }
 
-      const stepTimer = setInterval(() => {
-        progress = Math.min(95, progress + 15);
-        cutProgressFill.style.width = progress + '%';
-        cutStatusText.textContent = `កំពុងកាត់វីដេអូជាកង់ៗ (${chunkMinutes} នាទី/កង់)... ${progress}%`;
-      }, 120);
+          let splitResult = null;
+          const startedAt = Date.now();
+          while (!splitResult) {
+            await new Promise(resolve => setTimeout(resolve, 1800));
+            const statusResponse = await fetch('/api/split-status/' + encodeURIComponent(data.jobId), { cache: 'no-store' });
+            const status = await statusResponse.json();
+            const overall = ((completedVideos + (Number(status.progress || 0) / 100)) / videos.length) * 100;
+            cutProgressFill.style.width = Math.min(99, overall) + '%';
+            cutStatusText.textContent = `វីដេអូ ${vIdx + 1}/${videos.length}: ${status.step || 'កំពុងកាត់...'} ${status.progress || 0}%`;
+            if (status.status === 'error') throw new Error(status.error || 'ការកាត់វីដេអូបរាជ័យ');
+            if (status.status === 'done') splitResult = status;
+            if (Date.now() - startedAt > 7200000) throw new Error('ការកាត់វីដេអូលើស ២ ម៉ោង សូមពិនិត្យ Server');
+          }
 
-      await new Promise(r => setTimeout(r, 850));
-      clearInterval(stepTimer);
-
-      videos.forEach((v, vIdx) => {
-        const totalDur = v.duration > 0 ? v.duration : chunkSec;
-        const count = 1; // One real upload per source video; backend scans long videos in 3-minute AI segments.
-        for (let c = 0; c < count; c++) {
-          const start = 0;
-          const end = totalDur;
-          chunks.push({
-            id: `${vIdx + 1}-${c + 1}`,
-            videoName: v.name,
-            videoUrl: v.url,
-            videoFile: v.fileObj,
-            partLabel: `វីដេអូ ${vIdx + 1} • កង់ទី ${c + 1}/${count}`,
-            timeRange: `${formatTime(start)} - ${formatTime(end)}`,
-            blur: { ...v.blur },
-            status: 'pending',
-            pct: 0,
-            downloadUrl: null
-          });
+          for (let cIdx = 0; cIdx < splitResult.chunks.length; cIdx++) {
+            const part = splitResult.chunks[cIdx];
+            const partResponse = await fetch(part.url);
+            if (!partResponse.ok) throw new Error('មិនអាចទាញយកកង់វីដេអូទី ' + (cIdx + 1) + ' បានទេ');
+            const partBlob = await partResponse.blob();
+            const baseName = (v.name || `video_${vIdx + 1}.mp4`).replace(/\.[^/.]+$/, '');
+            const partName = `${baseName}_part_${String(cIdx + 1).padStart(3, '0')}.mp4`;
+            const partUrl = URL.createObjectURL(partBlob);
+            chunks.push({
+              id: `${vIdx + 1}-${cIdx + 1}`,
+              videoName: partName,
+              videoUrl: partUrl,
+              videoFile: partBlob,
+              partLabel: `វីដេអូ ${vIdx + 1} • កង់ទី ${cIdx + 1}/${splitResult.chunks.length}`,
+              timeRange: `${formatTime(cIdx * chunkSec)} - ${formatTime(cIdx * chunkSec + (Number(part.duration) || chunkSec))}`,
+              blur: { ...v.blur },
+              status: 'pending',
+              pct: 0,
+              downloadUrl: null
+            });
+          }
+          completedVideos++;
+          cutProgressFill.style.width = ((completedVideos / videos.length) * 100) + '%';
+          cutCountBadge.textContent = `${chunks.length} កង់`;
+          renderChunks();
         }
-      });
-
-      cutProgressFill.style.width = '100%';
-      cutStatusText.textContent = `✅ កាត់រួចរាល់! បានទម្លាក់ ${chunks.length} កង់ ចូលវគ្គទី២ ហើយ។`;
-      cutCountBadge.textContent = `${chunks.length} កង់`;
-      startCutBtn.disabled = false;
-      renderChunks();
-
-      // Auto-start Stage 2 immediately
-      runAutoDubbingQueue();
+        cutProgressFill.style.width = '100%';
+        cutStatusText.textContent = `✅ កាត់វីដេអូពិតរួចរាល់! បាន ${chunks.length} កង់ ហើយបញ្ជូនទៅវគ្គបកប្រែ។`;
+        renderChunks();
+        runAutoDubbingQueue();
+      } catch (err) {
+        cutStatusText.textContent = '❌ កាត់វីដេអូមិនបានសម្រេច: ' + (err.message || 'មិនស្គាល់មូលហេតុ');
+        alert(cutStatusText.textContent);
+      } finally {
+        startCutBtn.disabled = false;
+      }
     });
 
     // --- Stage 2: Sequential Auto Translate/Dub & Download ---
