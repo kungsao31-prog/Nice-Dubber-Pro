@@ -397,6 +397,31 @@ function formatSecToAssTime(sec) {
   return `${h}:${m}:${secs}.${cs}`;
 }
 
+// Human voice dubbing: record the user's real microphone voice and place it on the selected video.
+app.post('/api/human-voice-dub', upload.fields([{ name: 'video', maxCount: 1 }, { name: 'voice', maxCount: 1 }]), async (req, res) => {
+  const videoFile = req.files && req.files.video && req.files.video[0];
+  const voiceFile = req.files && req.files.voice && req.files.voice[0];
+  try {
+    if (!videoFile || !voiceFile) return res.status(400).json({ success:false, error:'សូមជ្រើសរើសវីដេអូ និងថតសំឡេងមីក្រូហ្វូនជាមុនសិន។' });
+    const startAt = Math.max(0, Math.min(7200, Number(req.body.startAt) || 0));
+    const mixOriginal = req.body.mixOriginal === 'true';
+    const outputName = 'nice_dubber_human_' + Date.now() + '.mp4';
+    const outputPath = path.join(workRoot, outputName);
+    const delay = Math.round(startAt * 1000);
+    const filter = mixOriginal
+      ? '[1:a]volume=1.0,adelay=' + delay + '|' + delay + '[human];[0:a][human]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]'
+      : '[1:a]adelay=' + delay + '|' + delay + '[aout]';
+    const args = ['-y','-threads','1','-i',videoFile.path,'-i',voiceFile.path,'-filter_complex',filter,'-map','0:v:0','-map','[aout]','-c:v','copy','-c:a','aac','-b:a','192k','-shortest','-movflags','+faststart',outputPath];
+    await execFileAsync('ffmpeg', args, { timeout:7200000, maxBuffer:10*1024*1024 });
+    if (!fs.existsSync(outputPath) || fs.statSync(outputPath).size < 1000) throw new Error('មិនអាចបង្កើតវីដេអូសំឡេងមនុស្សបានទេ។');
+    res.json({ success:true, downloadUrl:'/api/download/' + outputName, fileName:outputName });
+  } catch (err) {
+    res.status(500).json({ success:false, error:err.message || 'ការបញ្ចូលសំឡេងមនុស្សបរាជ័យ។' });
+  } finally {
+    for (const file of [videoFile, voiceFile]) if (file && file.path && fs.existsSync(file.path)) { try { fs.unlinkSync(file.path); } catch(e) {} }
+  }
+});
+
 app.post('/api/dub', upload.single('video'), async (req, res) => {
   try {
     if (!req.file) return res.json({ success: false, error: 'សូមជ្រើសរើសវីដេអូជាមុនសិន!' });
