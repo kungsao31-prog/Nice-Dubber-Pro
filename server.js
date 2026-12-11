@@ -280,19 +280,19 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
 
 // Parse model JSON safely and retry once with a text-only repair request.
 function extractJsonObject(text) {
-  let source = String(text || '').replace(/\\uFEFF/g, '').trim();
-  source = source.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();
+  let source = String(text || '').replace(/\uFEFF/g, '').trim();
+  source = source.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
   const first = source.indexOf('{'), last = source.lastIndexOf('}');
   if (first < 0 || last <= first) throw new Error('AI មិនបានផ្ញើ JSON Object ត្រឹមត្រូវទេ។');
   let candidate = source.slice(first, last + 1);
   try { return JSON.parse(candidate); } catch (err) {
-    candidate = candidate.replace(/,\\s*([}\\]])/g, '$1');
+    candidate = candidate.replace(/,\s*([}\\]])/g, '$1');
     try { return JSON.parse(candidate); } catch (e) { throw new Error('AI JSON ខូចទម្រង់៖ ' + err.message); }
   }
 }
 async function parseAIJsonWithRepair(rawText, apiKeys, model) {
   try { return extractJsonObject(rawText); } catch (originalError) {
-    const repairPrompt = 'ជួសជុល JSON ខាងក្រោមឱ្យក្លាយជា JSON Object ត្រឹមត្រូវ។ រក្សាទិន្នន័យទាំងអស់ដដែល។ ឆ្លើយតែ JSON សុទ្ធ គ្មាន Markdown ឬការពន្យល់។\\n\\n' + String(rawText || '').slice(0, 28000);
+    const repairPrompt = 'ជួសជុល JSON ខាងក្រោមឱ្យក្លាយជា JSON Object ត្រឹមត្រូវ។ រក្សាទិន្នន័យទាំងអស់ដដែល។ ឆ្លើយតែ JSON សុទ្ធ គ្មាន Markdown ឬការពន្យល់។\n\n' + String(rawText || '').slice(0, 28000);
     const repairedText = await callGeminiWithFallback([{ text: repairPrompt }], apiKeys, model);
     try { return extractJsonObject(repairedText); } catch (repairError) { throw new Error('AI JSON ខូចទម្រង់ ហើយជួសជុលមិនបាន៖ ' + repairError.message); }
   }
