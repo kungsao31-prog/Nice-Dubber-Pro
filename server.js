@@ -492,7 +492,7 @@ async function processJob(jobId, inputPath, config) {
       try { fs.unlinkSync(chunkScanPath); } catch (e) {}
 
       const prompt = `អ្នកគឺជាប្រព័ន្ធ AI ចាប់ទីតាំងតួអក្សរ (OCR Bounding Box) និងបកប្រែវីដេអូ 9:16 ទៅជាភាសាខ្មែរ។
-សូមពិនិត្យមើលផ្ទាំងវីដេអូ និងស្តាប់សំឡេង រួចចាប់យករាល់អក្សរចិន ឬអង់គ្លេសដែលលោតមកលើអេក្រង់ (ទាំងអក្សរនិយាយ និងអក្សរណែនាំតួអង្គ/ចំណងជើង/លេខកូដរឿង)។
+សូមពិនិត្យគ្រប់ផ្ទាំងវីដេអូ និងចាប់យកអក្សរចិន/អង់គ្លេសទាំងអស់ដែលមើលឃើញ រួមទាំងអក្សររត់ខាងក្រោម ចំណងជើង អក្សរតូចនៅជ្រុងខាងលើ/ខាងក្រោម watermark និងសារព្រមាន។ កុំរំលងអក្សរតូចៗនៅជ្រុងណាមួយ។ អក្សរមួយជួរត្រូវមាន box មួយ; អក្សរពីរជួរត្រូវមាន box ពីរដាច់ដោយឡែក។
 
 សូមផ្តល់ទិន្នន័យជា JSON Object សុទ្ធតាមទម្រង់ខាងក្រោម៖
 {
@@ -620,12 +620,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
       // Expand horizontally to cover the full original subtitle line, including
       // OCR under-detection at the first/last Chinese characters.
-      const horizontalPad = Math.max(0.045, rawW * 0.10);
-      const verticalPad = Math.max(0.012, rawH * 0.08);
+      const horizontalPad = Math.max(0.06, rawW * 0.13);
+      const verticalPad = Math.max(0.025, rawH * 0.16);
       const bx = Math.max(0, Math.min(0.98, rawX - horizontalPad));
       const by = Math.max(0, Math.min(0.98, rawY - verticalPad));
-      const bw = Math.max(0.025, Math.min(1 - bx, rawW + horizontalPad * 2));
-      const bh = Math.max(0.025, Math.min(1 - by, rawH + verticalPad * 2));
+      const bw = Math.max(0.04, Math.min(1 - bx, rawW + horizontalPad * 2));
+      const bh = Math.max(0.035, Math.min(1 - by, rawH + verticalPad * 2));
 
       // Keep crop coordinates and dimensions even for yuv420p compatibility.
       const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
