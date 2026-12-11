@@ -278,6 +278,25 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
   throw new Error(lastError);
 }
 
+// Parse model JSON safely and retry once with a text-only repair request.
+function extractJsonObject(text) {
+  let source = String(text || '').replace(/\\uFEFF/g, '').trim();
+  source = source.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();
+  const first = source.indexOf('{'), last = source.lastIndexOf('}');
+  if (first < 0 || last <= first) throw new Error('AI មិនបានផ្ញើ JSON Object ត្រឹមត្រូវទេ។');
+  let candidate = source.slice(first, last + 1);
+  try { return JSON.parse(candidate); } catch (err) {
+    candidate = candidate.replace(/,\\s*([}\\]])/g, '$1');
+    try { return JSON.parse(candidate); } catch (e) { throw new Error('AI JSON ខូចទម្រង់៖ ' + err.message); }
+  }
+}
+async function parseAIJsonWithRepair(rawText, apiKeys, model) {
+  try { return extractJsonObject(rawText); } catch (originalError) {
+    const repairPrompt = 'ជួសជុល JSON ខាងក្រោមឱ្យក្លាយជា JSON Object ត្រឹមត្រូវ។ រក្សាទិន្នន័យទាំងអស់ដដែល។ ឆ្លើយតែ JSON សុទ្ធ គ្មាន Markdown ឬការពន្យល់។\\n\\n' + String(rawText || '').slice(0, 28000);
+    const repairedText = await callGeminiWithFallback([{ text: repairPrompt }], apiKeys, model);
+    try { return extractJsonObject(repairedText); } catch (repairError) { throw new Error('AI JSON ខូចទម្រង់ ហើយជួសជុលមិនបាន៖ ' + repairError.message); }
+  }
+}
 // កាត់ឃ្លាខ្មែរឱ្យខ្លីៗត្រឹម ~34 តួអក្សរក្នុង 1 ឃ្លា ដើម្បីដាក់ពុម្ពអក្សរធំ (44px) មិនឱ្យលៀនចេញក្រៅអេក្រង់
 function splitShortCues(cues) {
   const result = [];
@@ -552,22 +571,18 @@ async function processJob(jobId, inputPath, config) {
         config.model
       );
 
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsedData = JSON.parse(jsonMatch[0]);
-        if (!detectedTitle && config.autoTitle && parsedData.title) {
-          detectedTitle = String(parsedData.title).trim();
-          saveJob(jobId, { ...loadJob(jobId), detectedTitle });
+      const parsedData = await parseAIJsonWithRepair(rawText, config.apiKeys, config.model);
+      if (!detectedTitle && config.autoTitle && parsedData.title) {
+        detectedTitle = String(parsedData.title).trim();
+        saveJob(jobId, { ...loadJob(jobId), detectedTitle });
+      }
+      if (Array.isArray(parsedData.cues)) {
+        for (const item of parsedData.cues) {
+          if (!item || typeof item !== 'object') continue;
+          rawCues.push({ ...item, start: (Number(item.start) || 0) + offsetSec, end: (Number(item.end) || (Number(item.start) + 1.5)) + offsetSec });
         }
-        if (Array.isArray(parsedData.cues)) {
-          for (const item of parsedData.cues) {
-            rawCues.push({
-              ...item,
-              start: (Number(item.start) || 0) + offsetSec,
-              end: (Number(item.end) || (Number(item.start) + 1.5)) + offsetSec
-            });
-          }
-        }
+      } else {
+        throw new Error('AI JSON មិនមាន cues ជាបញ្ជីទេ។');
       }
     }
 
