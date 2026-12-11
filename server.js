@@ -627,11 +627,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       // Add a wider safety margin because low-resolution OCR can clip the
       // first/last Chinese glyphs and subtitle strokes. Keep each row separate.
       const horizontalPad = Math.max(0.09, rawW * 0.18);
-      const verticalPad = Math.max(0.045, rawH * 0.28);
+      // Subtitle OCR boxes can sit slightly below the visible glyphs. Extend
+      // the mask farther upward than downward to cover the top strokes without
+      // creating an unnecessarily tall blur strip.
+      const padUp = Math.max(0.075, rawH * 0.45);
+      const padDown = Math.max(0.018, rawH * 0.12);
       const bx = Math.max(0, Math.min(0.98, rawX - horizontalPad));
-      const by = Math.max(0, Math.min(0.98, rawY - verticalPad));
+      const by = Math.max(0, Math.min(0.98, rawY - padUp));
       const bw = Math.max(0.04, Math.min(1 - bx, rawW + horizontalPad * 2));
-      const bh = Math.max(0.035, Math.min(1 - by, rawH + verticalPad * 2));
+      const bh = Math.max(0.035, Math.min(1 - by, rawH + padUp + padDown));
 
       // Keep crop coordinates and dimensions even for yuv420p compatibility.
       const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
