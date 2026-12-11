@@ -601,17 +601,29 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const en = Math.max(st + 0.5, Number(c.end) || st + 1.5);
       const box = Array.isArray(c.box) && c.box.length === 4 ? c.box : [0.06, config.blurPos - 0.02, 0.88, 0.11];
 
-      const rawX = Number(box[0]);
-      const rawY = Number(box[1]);
-      const rawW = Number(box[2]);
-      const rawH = Number(box[3]);
+      const fallbackBox = [
+        config.manualBlurX,
+        config.manualBlurY,
+        config.manualBlurW,
+        config.manualBlurH
+      ];
+      const values = box.map(Number);
+      const validBox = values.length === 4 &&
+        values.every(Number.isFinite) &&
+        values[0] >= 0 && values[0] <= 1 &&
+        values[1] >= 0 && values[1] <= 1 &&
+        values[2] > 0 && values[2] <= 1 &&
+        values[3] > 0 && values[3] <= 1 &&
+        values[0] + values[2] <= 1.05 &&
+        values[1] + values[3] <= 1.05;
+      const [rawX, rawY, rawW, rawH] = validBox ? values : fallbackBox;
 
-      // Tight padding around each detected line; never expand a short line
-      // into a full-width blur strip.
-      const bx = Math.max(0.01, Math.min(0.98, rawX - 0.012));
-      const by = Math.max(0.01, Math.min(0.98, rawY - 0.012));
-      const bw = Math.max(0.025, Math.min(0.99 - bx, rawW + 0.024));
-      const bh = Math.max(0.025, Math.min(0.99 - by, rawH + 0.024));
+      // Tight padding around each detected line; clamp every value so a
+      // malformed OCR box can never create NaN/negative/out-of-frame FFmpeg crops.
+      const bx = Math.max(0, Math.min(0.98, rawX - 0.012));
+      const by = Math.max(0, Math.min(0.98, rawY - 0.012));
+      const bw = Math.max(0.025, Math.min(1 - bx, rawW + 0.024));
+      const bh = Math.max(0.025, Math.min(1 - by, rawH + 0.024));
 
       // Keep crop coordinates and dimensions even for yuv420p compatibility.
       const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
