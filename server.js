@@ -574,6 +574,8 @@ async function processJob(jobId, inputPath, config) {
       "start": 0.0,
       "end": 2.4,
       "gender": "F",
+      "age": "adult",
+      "style": "normal",
       "speak": true,
       "khmer": "ឃ្លាខ្មែរខ្លីៗ",
       "box": [0.10, 0.65, 0.80, 0.09]
@@ -587,7 +589,10 @@ async function processJob(jobId, inputPath, config) {
 2. "start" និង "end": គិតជាវិនាទីចាប់ពី 0.0 នៃកំណាត់វីដេអូនេះ ត្រូវចំពេលដែលអក្សរចិន/អង់គ្លេសនោះលោតចេញ និងបាត់ទៅវិញ។
 3. "speak": ដាក់ true បើជាពាក្យសន្ទនាដែលត្រូវបញ្ចូលសំឡេងខ្មែរ និងដាក់ false បើជាអក្សរណែនាំតួអង្គ ចំណងជើងរឿង ឬលេខកូដរឿង។
 4. "khmer": បកប្រែជាភាសាខ្មែរធម្មជាតិ ខ្លីៗ (អតិបរមា ៣៤ តួអក្សរក្នុង ១ ឃ្លា)។
-5. ឆ្លើយតបតែ JSON សុទ្ធប៉ុណ្ណោះ ហាមដាក់អក្សរពន្យល់ផ្សេង។`;
+5. "age": ជ្រើស child, young, adult ឬ elderly តាមអាយុសំឡេងតួអង្គ; បើមិនច្បាស់ ប្រើ adult។
+6. "style": ជ្រើស comedy ឬ normal តាមស្ទីលសន្ទនា។
+7. កំណត់ gender ជា M ឬ F សម្រាប់តួដែលនិយាយ ហើយរក្សាសំឡេងតួអង្គដដែលឱ្យស្ថិតស្ថេរតាមឈុត។
+8. ឆ្លើយតបតែ JSON សុទ្ធប៉ុណ្ណោះ ហាមដាក់អក្សរពន្យល់ផ្សេង។`;
 
       const rawText = await callGeminiWithFallback(
         [{ text: prompt }, { inlineData: { mimeType: 'video/mp4', data: videoBase64 } }],
