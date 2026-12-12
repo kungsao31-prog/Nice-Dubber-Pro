@@ -6,7 +6,15 @@ const path = require('path');
 const { execFile, spawn } = require('child_process');
 const util = require('util');
 
-const execFileAsync = util.promisify(execFile);
+const execFilePromise = util.promisify(execFile);
+// FFmpeg/ffprobe may emit large diagnostic output for long videos.
+// Node's default execFile maxBuffer is only 1 MiB, which can abort valid jobs
+// with "stderr maxBuffer length exceeded" before the output MP4 is finished.
+const EXEC_MAX_BUFFER = Math.max(16, Number(process.env.EXEC_MAX_BUFFER_MB || 64)) * 1024 * 1024;
+const execFileAsync = (file, args, options = {}) => execFilePromise(file, args, {
+  maxBuffer: EXEC_MAX_BUFFER,
+  ...options
+});
 const app = express();
 const PORT = process.env.PORT || 10000;
 const MAX_VIDEO_MB = Math.max(100, Number(process.env.MAX_VIDEO_MB || 2048));
