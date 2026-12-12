@@ -508,7 +508,20 @@
           const startedAt = Date.now();
           while (!splitResult) {
             await new Promise(resolve => setTimeout(resolve, 1800));
-            const statusResponse = await fetch('/api/split-status/' + encodeURIComponent(data.jobId), { cache: 'no-store' });
+            let statusResponse = null;
+            let statusPollError = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+              try {
+                statusResponse = await fetch('/api/split-status/' + encodeURIComponent(data.jobId), { cache: 'no-store' });
+                if (!statusResponse.ok) throw new Error('HTTP ' + statusResponse.status);
+                statusPollError = null;
+                break;
+              } catch (pollError) {
+                statusPollError = pollError;
+                if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+              }
+            }
+            if (statusPollError || !statusResponse) throw new Error('ការតភ្ជាប់ទៅ Server ដាច់ពេលពិនិត្យការកាត់៖ ' + (statusPollError?.message || 'Network error') + '។ សូមចុចកាត់ម្តងទៀត បើមិនភ្ជាប់ឡើងវិញ។');
             const status = await statusResponse.json();
             const overall = ((completedVideos + (Number(status.progress || 0) / 100)) / videos.length) * 100;
             cutProgressFill.style.width = Math.min(99, overall) + '%';
