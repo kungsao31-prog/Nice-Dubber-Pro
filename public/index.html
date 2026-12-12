@@ -646,9 +646,28 @@
           const startedAt = Date.now();
           while (!finished) {
             await new Promise(resolve => setTimeout(resolve, 4000));
-            const statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), { cache: 'no-store' });
+            let statusResponse = null;
+            let lastPollError = null;
+            for (let attempt = 0; attempt < 5; attempt++) {
+              try {
+                statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), { cache: 'no-store' });
+                if (!statusResponse.ok) throw new Error('HTTP ' + statusResponse.status);
+                lastPollError = null;
+                break;
+              } catch (pollError) {
+                lastPollError = pollError;
+                if (attempt < 4) {
+                  ch.step = 'ការតភ្ជាប់ Server ដាច់បណ្ដោះអាសន្ន កំពុងភ្ជាប់ឡើងវិញ (' + (attempt + 1) + '/5)...';
+                  renderChunks();
+                  await new Promise(resolve => setTimeout(resolve, 2500 * (attempt + 1)));
+                }
+              }
+            }
+            if (lastPollError || !statusResponse) {
+              throw new Error('មិនអាចភ្ជាប់ Server ដើម្បីពិនិត្យវឌ្ឍនភាពបានទេ៖ ' + (lastPollError?.message || 'Network error') + '។ សូមពិនិត្យ Render Logs ថាតើ Server បាន Restart ឬអត់។');
+            }
             const job = await statusResponse.json();
-            if (!statusResponse.ok || job.status === 'error') throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
+            if (job.status === 'error') throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
             ch.pct = Math.max(5, Math.min(99, Number(job.progress) || ch.pct));
             ch.step = job.step || 'កំពុងដំណើរការ...';
             renderChunks();
