@@ -535,7 +535,9 @@ async function processJob(jobId, inputPath, config) {
     await execFileAsync('ffmpeg', ['-y', '-threads', '1', '-i', inputPath, '-vn', '-ac', '1', '-ar', '16000', '-b:a', '48k', audioPath], { timeout: 1800000 });
 
     // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
-    const CHUNK_SEC = 180;
+    // Process OCR/translation in shorter units to reduce peak memory and retry cost.
+    // Keep 2 fps and the existing 480x854 scan quality to avoid missing moving text.
+    const CHUNK_SEC = 120;
     const totalChunks = Math.ceil(totalDuration / CHUNK_SEC);
     let detectedTitle = config.customTitle;
     let rawCues = [];
@@ -554,8 +556,8 @@ async function processJob(jobId, inputPath, config) {
         '-y', '-threads', '1', '-ss', String(offsetSec), '-t', String(CHUNK_SEC),
         '-i', inputPath,
         '-vf', 'scale=480:854:force_original_aspect_ratio=increase,crop=480:854',
-        '-r', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '36',
-        '-ac', '1', '-ar', '16000', '-b:a', '24k', chunkScanPath
+        '-r', '2', '-fps_mode', 'cfr', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '36',
+        '-threads', '1', '-ac', '1', '-ar', '16000', '-b:a', '24k', chunkScanPath
       ], { timeout: 600000 });
 
       if (!fs.existsSync(chunkScanPath) || fs.statSync(chunkScanPath).size < 1000) continue;
