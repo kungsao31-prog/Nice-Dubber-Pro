@@ -162,17 +162,18 @@
         <input type="radio" name="dubVoiceMode" value="human" /> សំឡេងមនុស្សពិតថតតាមមីក្រូហ្វូន
       </label>
       <div id="aiVoiceLibraryPanel" style="border:1px solid #2b8eea;border-radius:12px;padding:12px;margin-top:10px;">
-        <h3 style="margin:0 0 8px;color:#7dd3fc;">🎭 Voice Library • សំឡេងតួអង្គ</h3>
-        <div class="meta">ជ្រើសសំឡេងប្រុស ស្រី ក្មេង ចាស់ និងកំប្លែង។ AI នឹងចាត់តួអង្គតាមភេទ អាយុ និងអារម្មណ៍សន្ទនា។ សំឡេងនេះជាសំឡេង AI; សំឡេងមនុស្សពិតនៅតែថតតាមមីក្រូហ្វូន។</div>
-        <div class="row" style="margin:10px 0;"><button type="button" id="loadVoiceLibraryBtn" class="secondary">🔄 ទាញសំឡេងពី Voice Library</button><span id="voiceLibraryStatus" class="meta">រង់ចាំភ្ជាប់ API Key</span></div>
-        <div id="voiceSelectors" style="display:grid;grid-template-columns:1fr;gap:8px;">
-          <label>👨 តួប្រុស <select id="voiceMale" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">សំឡេងប្រុសលំនាំដើម</option></select></label>
-          <label>👩 តួស្រី <select id="voiceFemale" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">សំឡេងស្រីលំនាំដើម</option></select></label>
-          <label>🧒 តួក្មេង <select id="voiceChild" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
-          <label>👴 តួចាស់ <select id="voiceElderly" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
-          <label>😂 តួកំប្លែង <select id="voiceComedy" style="width:100%;padding:9px;background:#0f172a;color:white;border:1px solid #475569;border-radius:8px;"><option value="">ប្រើតាមភេទតួអង្គ</option></select></label>
+        <h3 style="margin:0 0 8px;color:#7dd3fc;">🔊 សំឡេង AI ខ្មែរលំនាំដើម</h3>
+        <div class="meta">ប្រើសំឡេង AI ខ្មែរតែមួយ ដើម្បីឱ្យការបកប្រែមានសំឡេងស្មើគ្នា។ អ្នកនៅតែអាចប្ដូរទៅថតសំឡេងមនុស្សពិតតាមមីក្រូហ្វូនបាន។</div>
+        <div id="voiceSelectors" hidden>
+          <select id="voiceMale"><option value=""></option></select>
+          <select id="voiceFemale"><option value=""></option></select>
+          <select id="voiceChild"><option value=""></option></select>
+          <select id="voiceElderly"><option value=""></option></select>
+          <select id="voiceComedy"><option value=""></option></select>
+          <button type="button" id="loadVoiceLibraryBtn"></button>
+          <span id="voiceLibraryStatus"></span>
+          <audio id="voiceSamplePlayer"></audio>
         </div>
-        <audio id="voiceSamplePlayer" controls style="width:100%;margin-top:8px;display:none;"></audio>
       </div>
       <div id="humanVoicePanel" hidden style="border:1px solid #2b8eea;border-radius:12px;padding:12px;margin-top:10px;">
         <p class="meta">ជ្រើសវីដេអូដើមមួយ រួចថតសំឡេងខ្មែររបស់អ្នកឱ្យគ្របដណ្ដប់រយៈពេលវីដេអូ។ សំឡេងដែលបានថតនឹងត្រូវដាក់ជាសំឡេងពិត មិនប្រើ TTS។</p>
@@ -625,8 +626,8 @@
           form.append('autoTitle', 'true');
           form.append('autoBlur', 'true');
           form.append('burnSub', 'true');
-          form.append('voiceMode', 'dual');
-          form.append('voiceIds', localStorage.getItem('ndp_voice_ids') || '{}');
+          form.append('voiceMode', 'ai');
+          form.append('voiceIds', '{}');
           form.append('speedFactor', '1.0');
           if (ch.blur) {
             form.append('manualBlurEnabled', 'true');
