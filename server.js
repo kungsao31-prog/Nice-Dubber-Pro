@@ -509,7 +509,7 @@ app.get('/api/status/:id', (req, res) => {
   if (!job) {
     return res.json({
       status: 'error',
-      error: 'Server ទើប Restart ដោយសារវីដេអូធំពេក សូមចុចចាប់ផ្តើមម្តងទៀត!'
+      error: 'រកមិនឃើញស្ថានភាពការងារនេះទេ។ Server អាចបាន Restart ឬឯកសារការងារត្រូវបានលុប។ សូមចាប់ផ្តើមម្តងទៀត។'
     });
   }
   res.json(job);
@@ -625,22 +625,41 @@ async function processJob(jobId, inputPath, config) {
       step: `ចាប់បាន ${cues.length} ទីតាំងអក្សរ! កំពុងបង្កើតសំឡេងខ្មែរ...`
     });
 
-    const ttsClips = [];
-    for (let i = 0; i < cues.length; i++) {
-      const c = cues[i];
-      if (c.speak === false) continue;
-      if (i % 10 === 0) {
-        saveJob(jobId, { ...loadJob(jobId), progress: 55 + Math.round((i / cues.length) * 20) });
+    // បង្កើត TTS ពីរឃ្លាក្នុងពេលតែមួយ ដើម្បីកាត់បន្ថយពេលរង់ចាំ។
+    // រក្សា index និង startMs ដើម ដូច្នេះសំឡេងនៅតាមពេលវេលាត្រឹមត្រូវ។
+    const ttsResults = new Array(cues.length).fill(null);
+    const ttsQueue = cues.map((cue, index) => ({ cue, index })).filter(item => item.cue.speak !== false);
+    let ttsCursor = 0;
+    let ttsFinished = 0;
+    const ttsWorker = async () => {
+      while (true) {
+        const itemIndex = ttsCursor++;
+        if (itemIndex >= ttsQueue.length) return;
+        const { cue: c, index: i } = ttsQueue[itemIndex];
+        const gender = String(c.gender || '').toUpperCase();
+        const age = String(c.age || '').toLowerCase();
+        const style = String(c.style || '').toLowerCase();
+        const slot = style.includes('comedy') || style.includes('funny') ? 'comedy' : age.includes('child') || age.includes('kid') ? 'child' : age.includes('elder') || age.includes('old') ? 'elderly' : gender === 'M' ? 'male' : 'female';
+        const selectedVoiceId = config.voiceIds[slot] || config.voiceIds[gender === 'M' ? 'male' : 'female'] || '';
+        const clipPath = path.join(workDir, `tts_${i}.mp3`);
+        try {
+          const ok = await synthesizeKhmerTTS(c.khmer, gender === 'M' ? 'male' : 'female', clipPath, config.speedFactor, selectedVoiceId);
+          if (ok) ttsResults[i] = { path: clipPath, startMs: Math.round(Number(c.start || 0) * 1000) };
+        } catch (ttsError) {
+          console.warn('TTS cue failed:', i, ttsError.message);
+        }
+        ttsFinished++;
+        if (ttsFinished % 4 === 0 || ttsFinished === ttsQueue.length) {
+          saveJob(jobId, {
+            ...loadJob(jobId),
+            progress: 55 + Math.round((ttsFinished / Math.max(1, ttsQueue.length)) * 20),
+            step: 'កំពុងបង្កើតសំឡេងខ្មែរ ' + ttsFinished + '/' + ttsQueue.length + '...'
+          });
+        }
       }
-      const gender = String(c.gender || '').toUpperCase();
-      const age = String(c.age || '').toLowerCase();
-      const style = String(c.style || '').toLowerCase();
-      const slot = style.includes('comedy') || style.includes('funny') ? 'comedy' : age.includes('child') || age.includes('kid') ? 'child' : age.includes('elder') || age.includes('old') ? 'elderly' : gender === 'M' ? 'male' : 'female';
-      const selectedVoiceId = config.voiceIds[slot] || config.voiceIds[gender === 'M' ? 'male' : 'female'] || '';
-      const clipPath = path.join(workDir, `tts_${i}.mp3`);
-      const ok = await synthesizeKhmerTTS(c.khmer, gender === 'M' ? 'male' : 'female', clipPath, config.speedFactor, selectedVoiceId);
-      if (ok) ttsClips.push({ path: clipPath, startMs: Math.round(Number(c.start || 0) * 1000) });
-    }
+    };
+    await Promise.all([ttsWorker(), ttsWorker()]);
+    const ttsClips = ttsResults.filter(Boolean);
 
     saveJob(jobId, { ...loadJob(jobId), progress: 78, step: 'កំពុងផ្គុំសំឡេងខ្មែរ...' });
     const finalAudioPath = ttsClips.length > 0
