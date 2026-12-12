@@ -83,7 +83,15 @@ app.get('/api/download/:filename', (req, res) => {
 });
 
 // បំបែកវីដេអូជាកង់ៗ ដើម្បីឱ្យ Frontend បកប្រែ និងបញ្ចូលសំឡេងតាមលំដាប់
-app.post('/api/split', upload.single('video'), async (req, res) => {
+app.post('/api/split', (req, res, next) => {
+  upload.single('video')(req, res, (err) => {
+    if (!err) return next();
+    const message = err.code === 'LIMIT_FILE_SIZE'
+      ? `ឯកសារធំពេក។ ទំហំអតិបរមាដែល Server កំណត់គឺ ${MAX_VIDEO_MB}MB។ សូមកាត់វីដេអូដើមឱ្យតូចជាងនេះ ឬបង្កើន MAX_VIDEO_MB។`
+      : (err.message || 'មិនអាច Upload វីដេអូទៅ Server បានទេ។');
+    if (!res.headersSent) return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ success:false, error:message });
+  });
+}, async (req, res) => {
   const inputPath = req.file && req.file.path;
   try {
     if (!req.file) return res.status(400).json({ success:false, error:'សូមជ្រើសរើសវីដេអូជាមុនសិន!' });
