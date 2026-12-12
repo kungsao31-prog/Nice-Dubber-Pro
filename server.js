@@ -55,6 +55,33 @@ function loadJob(jobId) {
   return null;
 }
 
+function saveSplitJob(jobId, data) {
+  splitJobs[jobId] = data;
+  try {
+    fs.writeFileSync(path.join(jobsDir, `${jobId}.json`), JSON.stringify(data));
+  } catch (e) {}
+}
+
+function loadSplitJob(jobId) {
+  if (splitJobs[jobId]) return splitJobs[jobId];
+  try {
+    const p = path.join(jobsDir, `${jobId}.json`);
+    if (!fs.existsSync(p)) return null;
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf8'));
+    if (parsed.status === 'processing') {
+      parsed.status = 'error';
+      parsed.error = 'Server បាន Restart ខណៈពេលកំពុងកាត់។ សូមចាប់ផ្តើមកាត់ម្តងទៀត។';
+      parsed.step = 'ការកាត់ត្រូវបានផ្អាកដោយ Server Restart';
+      saveSplitJob(jobId, parsed);
+    } else {
+      splitJobs[jobId] = parsed;
+    }
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
 function sanitizeModel(m) {
   if (!m || m.includes('2.0')) return 'gemini-3.8-flash';
   return m;
@@ -103,7 +130,7 @@ app.post('/api/split', (req, res, next) => {
     const count = Math.ceil(duration / chunkSeconds);
     if (count > 100) throw new Error('វីដេអូមានកង់ច្រើនពេក សូមជ្រើសរើសរយៈពេលក្នុងមួយកង់ឱ្យវែងជាងនេះ។');
     const jobId = 'split_' + Date.now();
-    splitJobs[jobId] = { status:'processing', progress:3, step:'កំពុងរៀបចំកាត់វីដេអូ...', chunks:[], error:'' };
+    saveSplitJob(jobId, { status:'processing', progress:3, step:'កំពុងរៀបចំកាត់វីដេអូ...', chunks:[], error:'' });
     res.json({ success:true, jobId, chunkCount:count });
     (async () => {
       const prefix = jobId;
@@ -113,14 +140,22 @@ app.post('/api/split', (req, res, next) => {
           '-map','0:v:0','-map','0:a?','-c','copy','-f','segment','-segment_time',String(chunkSeconds),
           '-segment_time_delta','0.05','-reset_timestamps','1','-segment_format','mp4','-movflags','+faststart',pattern];
         const child = spawn('ffmpeg', args, { stdio:['ignore','pipe','pipe'] });
-        let stderr = '', buffer = '';
+        let stderr = '', buffer = '', lastSavedProgress = 0;
         child.stderr.on('data', d => { stderr = (stderr + d.toString()).slice(-5000); });
         child.stdout.on('data', d => {
           buffer += d.toString();
           const lines = buffer.split(/\r?\n/); buffer = lines.pop() || '';
           for (const line of lines) {
             const m = line.match(/^out_time_ms=(\d+)/);
-            if (m) splitJobs[jobId].progress = Math.min(96, Math.max(3, Math.round((Number(m[1]) / 1000000 / duration) * 96)));
+            if (m) {
+              const job = loadSplitJob(jobId);
+              if (!job || job.status !== 'processing') continue;
+              job.progress = Math.min(96, Math.max(3, Math.round((Number(m[1]) / 1000000 / duration) * 96)));
+              if (job.progress >= lastSavedProgress + 5) {
+                lastSavedProgress = job.progress;
+                saveSplitJob(jobId, job);
+              }
+            }
           }
         });
         const code = await new Promise((resolve,reject) => {
@@ -135,12 +170,15 @@ app.post('/api/split', (req, res, next) => {
           if (!fs.existsSync(p) || fs.statSync(p).size < 1000) break;
           const estimatedDuration = Math.max(0, Math.min(chunkSeconds, duration - (i * chunkSeconds)));
           chunks.push({ name, url:'/api/download/'+name, duration:Number(estimatedDuration.toFixed(2)) });
-          splitJobs[jobId].progress = Math.min(99, 96 + Math.round((chunks.length / count) * 3));
+          const currentJob = loadSplitJob(jobId) || {};
+          currentJob.progress = Math.min(99, 96 + Math.round((chunks.length / count) * 3));
+          currentJob.chunks = chunks;
+          saveSplitJob(jobId, currentJob);
         }
         if (!chunks.length) throw new Error('មិនអាចបង្កើតកង់វីដេអូបានទេ។');
-        splitJobs[jobId] = { status:'done', progress:100, step:'កាត់រួចរាល់!', chunks, totalDuration:Number(duration.toFixed(2)), chunkSeconds, error:'' };
+        saveSplitJob(jobId, { status:'done', progress:100, step:'កាត់រួចរាល់!', chunks, totalDuration:Number(duration.toFixed(2)), chunkSeconds, error:'' });
       } catch (err) {
-        splitJobs[jobId] = { ...splitJobs[jobId], status:'error', error:err.message || 'ការកាត់វីដេអូបរាជ័យ' };
+        saveSplitJob(jobId, { ...(loadSplitJob(jobId) || {}), status:'error', error:err.message || 'ការកាត់វីដេអូបរាជ័យ' });
       } finally {
         if (inputPath && fs.existsSync(inputPath)) { try { fs.unlinkSync(inputPath); } catch(e) {} }
       }
@@ -152,7 +190,7 @@ app.post('/api/split', (req, res, next) => {
 });
 
 app.get('/api/split-status/:id', (req,res) => {
-  const job = splitJobs[req.params.id];
+  const job = loadSplitJob(req.params.id);
   if (!job) return res.status(404).json({ status:'error', error:'រកមិនឃើញការងារកាត់វីដេអូទេ។' });
   res.json(job);
 });
@@ -283,7 +321,16 @@ async function callGeminiWithFallback(parts, apiKeys = [], requestedModel = '') 
           // Try another model only when this model is not available. Invalid requests
           // should not be repeated against every model; rate limits move to the next key.
           if (res.status === 401 || res.status === 403) break;
-          if (res.status === 429) break;
+          if (res.status === 429) {
+            const message = String(data?.error?.message || '').toLowerCase();
+            const details = JSON.stringify(data?.error?.details || []).toLowerCase();
+            // Gemini may exhaust the free-tier quota for one model only.
+            // Try the next compatible model on this same key before moving to another key.
+            const modelQuota = /generate_content_free_tier_requests|per_model|model.*quota|quota.*model/.test(message + ' ' + details);
+            if (modelQuota) continue;
+            // For a general rate limit, skip this key and try the next configured key.
+            break;
+          }
           // A 400 can be model-specific (for example, an unsupported generation
           // setting); try the next compatible model before giving up on this key.
           if (res.status === 400 || res.status === 404) continue;
