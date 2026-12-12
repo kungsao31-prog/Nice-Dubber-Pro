@@ -543,6 +543,10 @@
           cutProgressFill.style.width = ((completedVideos / videos.length) * 100) + '%';
           cutCountBadge.textContent = `${chunks.length} កង់`;
           renderChunks();
+          // ចាប់ផ្តើមបកប្រែកង់របស់វីដេអូនេះភ្លាមៗ ខណៈពេលកំពុងកាត់វីដេអូបន្ទាប់
+          if (document.querySelector('input[name="dubVoiceMode"]:checked').value === 'ai') {
+            runAutoDubbingQueue();
+          }
         }
         cutProgressFill.style.width = '100%';
         cutStatusText.textContent = `✅ កាត់វីដេអូពិតរួចរាល់! បាន ${chunks.length} កង់ ហើយបញ្ជូនទៅវគ្គបកប្រែ។`;
