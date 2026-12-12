@@ -62,6 +62,12 @@
     .progress-bar { width: 100%; height: 10px; background: #0f172a; border: 1px solid #334155; border-radius: 999px; overflow: hidden; margin-top: 8px; }
     .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #22c55e); transition: width 0.2s; }
 
+    /* Single-panel three-step workflow */
+    .workflow-panel { border: 1px solid #0ea5e9; background: linear-gradient(180deg,#172b43,#1e293b); }
+    .workflow-heading { padding: 2px 2px 12px; border-bottom: 1px solid #475569; margin-bottom: 10px; }
+    .workflow-heading h2 { color: #7dd3fc; margin-bottom: 5px; }
+    .workflow-section { padding: 12px 0; border-bottom: 1px solid #475569; }
+    .workflow-section:last-child { border-bottom: 0; padding-bottom: 0; }
     /* Stage 2 Chunks */
     .chunk-card {
       background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 10px; margin-top: 8px;
@@ -108,8 +114,13 @@
       </div>
     </div>
 
-    <!-- 3. Unified Preview + Blur + Auto Cutter -->
-    <div class="card">
+    <!-- Unified three-step workflow panel -->
+    <div class="card workflow-panel">
+      <div class="workflow-heading">
+        <h2>🎬 ដំណើរការវីដេអូក្នុងផ្ទាំងតែមួយ</h2>
+        <div class="meta">កាត់លឿន → រៀបចំសំឡេង → បកប្រែ និងបញ្ចូលសំឡេងខ្មែរ ដោយស្វ័យប្រវត្តិ</div>
+      </div>
+      <div class="workflow-section">
       <div class="header">
         <h2>⚡ វគ្គទី១៖ Preview វីដេអូដើម &amp; កាត់ជាកង់ៗស្វ័យប្រវត្តិ</h2>
         <span class="badge" id="cutCountBadge">0 កង់</span>
@@ -122,7 +133,7 @@
           ព្រិលអក្សរបរទេស
           <div id="resizeHandle"></div>
         </div>
-      </div>
+        </div>
 
       <div class="row" style="justify-content:center; margin-bottom:8px;">
         <span class="meta" id="blurCoords">ទីតាំងព្រិល: X 8%, Y 74% | ទំហំ: 84% x 12%</span>
@@ -136,14 +147,13 @@
       </div>
 
       <div class="row" style="margin-top:10px;">
-        <button id="startCutBtn" style="flex:1;" type="button">⚡ ចាប់ផ្តើមកាត់ &amp; ទម្លាក់ចុះក្រោមស្វ័យប្រវត្តិ</button>
+        <button id="startCutBtn" style="flex:1;" type="button">⚡ កាត់លឿន ហើយបញ្ជូនទៅសំឡេង និងបកប្រែ</button>
       </div>
       <div class="progress-bar"><div class="progress-fill" id="cutProgressFill"></div></div>
       <div class="meta" id="cutStatusText" style="margin-top:4px;">រង់ចាំជ្រើសរើសវីដេអូ...</div>
     </div>
 
-    <!-- Voice mode selector and human microphone recording -->
-    <div class="card" id="voiceModeCard">
+      <div class="workflow-section" id="voiceModeCard">
       <h2>🎙️ របៀបបញ្ចូលសំឡេង ២ ប្រភេទ</h2>
       <label style="display:flex;gap:8px;align-items:center;margin:10px 0;">
         <input type="radio" name="dubVoiceMode" value="ai" checked /> សំឡេង AI បកប្រែដោយស្វ័យប្រវត្តិ
@@ -183,21 +193,20 @@
       </div>
     </div>
 
-    <!-- 4. Stage 2 Auto Translate & Dubbing + Download -->
-    <div class="card">
+      <div class="workflow-section">
       <div class="header">
         <h2>🚀 វគ្គទី២៖ បកប្រែ &amp; បញ្ចូលសំឡេងខ្មែរម្តងមួយកង់ៗស្វ័យប្រវត្តិ</h2>
         <span class="badge" id="dubStatusBadge">រង់ចាំកាត់</span>
       </div>
-      <div class="meta">កង់ដែលកាត់រួចនឹងទម្លាក់ចូលទីនេះ ហើយដំណើរការបកប្រែ → ព្រិលអក្សរ → សំឡេងខ្មែរ រហូតអស់គ្រប់វីដេអូ ដោយស្វ័យប្រវត្តិ។</div>
+      <div class="meta">កង់ដែលកាត់រួចនឹងចូលជួរនេះ។ ប្រព័ន្ធរៀបចំសំឡេងដើម រួចបកប្រែ → បង្កើតសំឡេងខ្មែរ → ព្រិល/ប្ដូរអក្សរ ម្តងមួយកង់ រហូតចប់។</div>
 
       <div class="row" style="margin-top:10px;">
-        <button id="startDubBtn" class="success" type="button">🚀 បកប្រែស្វ័យប្រវត្តិម្តងមួយកង់ៗ</button>
+        <button id="startDubBtn" class="success" type="button">▶️ បន្តបកប្រែជួរដោយស្វ័យប្រវត្តិ</button>
         <button id="downloadAllBtn" class="secondary" type="button" disabled>⬇️ ទាញយកវីដេអូរួចរាល់ទាំងអស់</button>
       </div>
 
       <div id="chunksList" style="margin-top:10px;">
-        <div class="meta">រង់ចាំវគ្គទី១ កាត់វីដេអូរួច...</div>
+        <div class="meta">រង់ចាំវគ្គកាត់វីដេអូ...</div>
       </div>
     </div>
   </div>
