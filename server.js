@@ -95,7 +95,16 @@ function sanitizeModel(m) {
   return m;
 }
 
-app.get('/api/health', (req, res) => res.status(200).json({ ok: true, status: 'live' }));
+app.get('/api/health', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.status(200).json({
+    ok: true,
+    status: 'live',
+    maxVideoMB: MAX_VIDEO_MB,
+    maxDurationSeconds: MAX_VIDEO_DURATION_SEC,
+    ffmpeg: 'available-at-runtime'
+  });
+});
 
 // ElevenLabs voice library; keep the API key on the server.
 app.get('/api/voice-library', async (req, res) => {
@@ -137,7 +146,7 @@ app.post('/api/split', (req, res, next) => {
     if (duration > MAX_VIDEO_DURATION_SEC) throw new Error('វីដេអូវែងជាងកំណត់អតិបរមា ' + Math.floor(MAX_VIDEO_DURATION_SEC / 60) + ' នាទី។');
     const count = Math.ceil(duration / chunkSeconds);
     if (count > 100) throw new Error('វីដេអូមានកង់ច្រើនពេក សូមជ្រើសរើសរយៈពេលក្នុងមួយកង់ឱ្យវែងជាងនេះ។');
-    const jobId = 'split_' + Date.now();
+    const jobId = 'split_' + Date.now() + '_' + require('crypto').randomBytes(4).toString('hex');
     saveSplitJob(jobId, { status:'processing', progress:3, step:'កំពុងរៀបចំកាត់វីដេអូ...', chunks:[], error:'' });
     res.json({ success:true, jobId, chunkCount:count });
     (async () => {
@@ -198,6 +207,7 @@ app.post('/api/split', (req, res, next) => {
 });
 
 app.get('/api/split-status/:id', (req,res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   const job = loadSplitJob(req.params.id);
   if (!job) return res.status(404).json({ status:'error', error:'រកមិនឃើញការងារកាត់វីដេអូទេ។' });
   res.json(job);
