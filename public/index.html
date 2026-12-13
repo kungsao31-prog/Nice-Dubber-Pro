@@ -498,8 +498,23 @@
           const form = new FormData();
           form.append('video', sourceBlob, v.name || `video_${vIdx + 1}.mp4`);
           form.append('chunkSeconds', String(chunkSec));
-          const submit = await fetch('/api/split', { method: 'POST', body: form });
-          const data = await submit.json();
+          // Check that the same-origin Render backend is awake before sending a large file.
+          let health;
+          try {
+            health = await fetch('/api/health', { cache: 'no-store', headers: { 'Accept': 'application/json' } });
+          } catch (healthError) {
+            throw new Error('មិនអាចភ្ជាប់ Backend បានទេ។ សូមបើក URL របស់ Nice Dubber Pro ម្តងទៀត រង់ចាំ Render ភ្ញាក់ រួចសាកល្បងម្ដងទៀត។');
+          }
+          if (!health.ok) throw new Error('Backend មិនទាន់រួចរាល់ (HTTP ' + health.status + ')');
+          let submit;
+          try {
+            submit = await fetch('/api/split', { method: 'POST', body: form, cache: 'no-store' });
+          } catch (uploadError) {
+            throw new Error('ការបញ្ជូនវីដេអូទៅ Server ដាច់កណ្ដាល។ សូមសាកល្បងជាមួយវីដេអូខ្លីជាងនេះ ឬពិនិត្យ Render Logs។');
+          }
+          let data;
+          try { data = await submit.json(); }
+          catch { throw new Error('Server បានឆ្លើយតបមិនមែន JSON (HTTP ' + submit.status + ')។ សូមពិនិត្យ Render Logs។'); }
           if (!submit.ok || !data.success || !data.jobId) {
             throw new Error(data.error || 'Server មិនអាចចាប់ផ្តើមកាត់វីដេអូបានទេ');
           }
@@ -510,7 +525,7 @@
             await new Promise(resolve => setTimeout(resolve, 1800));
             let statusResponse = null;
             let statusPollError = null;
-            for (let attempt = 0; attempt < 5; attempt++) {
+            for (let attempt = 0; attempt < 8; attempt++) {
               try {
                 statusResponse = await fetch('/api/split-status/' + encodeURIComponent(data.jobId), { cache: 'no-store' });
                 if (!statusResponse.ok) throw new Error('HTTP ' + statusResponse.status);
@@ -518,7 +533,10 @@
                 break;
               } catch (pollError) {
                 statusPollError = pollError;
-                if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 1200 * (attempt + 1)));
+                if (attempt < 7) {
+                  cutStatusText.textContent = 'ការតភ្ជាប់ Server ដាច់បណ្ដោះអាសន្ន កំពុងភ្ជាប់ឡើងវិញ (' + (attempt + 1) + '/8)...';
+                  await new Promise(resolve => setTimeout(resolve, Math.min(10000, 1500 * (attempt + 1))));
+                }
               }
             }
             if (statusPollError || !statusResponse) throw new Error('ការតភ្ជាប់ទៅ Server ដាច់ពេលពិនិត្យការកាត់៖ ' + (statusPollError?.message || 'Network error') + '។ សូមចុចកាត់ម្តងទៀត បើមិនភ្ជាប់ឡើងវិញ។');
@@ -666,7 +684,7 @@
             await new Promise(resolve => setTimeout(resolve, 4000));
             let statusResponse = null;
             let lastPollError = null;
-            for (let attempt = 0; attempt < 5; attempt++) {
+            for (let attempt = 0; attempt < 8; attempt++) {
               try {
                 statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), { cache: 'no-store' });
                 if (!statusResponse.ok) throw new Error('HTTP ' + statusResponse.status);
@@ -674,10 +692,10 @@
                 break;
               } catch (pollError) {
                 lastPollError = pollError;
-                if (attempt < 4) {
-                  ch.step = 'ការតភ្ជាប់ Server ដាច់បណ្ដោះអាសន្ន កំពុងភ្ជាប់ឡើងវិញ (' + (attempt + 1) + '/5)...';
+                if (attempt < 7) {
+                  ch.step = 'Server ដាច់បណ្ដោះអាសន្ន កំពុងភ្ជាប់ឡើងវិញ (' + (attempt + 1) + '/8)...';
                   renderChunks();
-                  await new Promise(resolve => setTimeout(resolve, 2500 * (attempt + 1)));
+                  await new Promise(resolve => setTimeout(resolve, Math.min(15000, 3000 * (attempt + 1))));
                 }
               }
             }
