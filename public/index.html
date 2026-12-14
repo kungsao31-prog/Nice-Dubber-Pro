@@ -241,6 +241,24 @@
     let chunkMinutes = 5;
     let chunks = [];
     let isDubbing = false;
+    let isCutting = false;
+    let screenWakeLock = null;
+    async function keepScreenAwake() {
+      if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+      try {
+        if (!screenWakeLock || screenWakeLock.released) screenWakeLock = await navigator.wakeLock.request('screen');
+      } catch (err) {
+        console.warn('Screen Wake Lock unavailable:', err?.message || err);
+      }
+    }
+    async function releaseScreenAwakeIfIdle() {
+      if (isCutting || isDubbing) return;
+      try { if (screenWakeLock && !screenWakeLock.released) await screenWakeLock.release(); } catch {}
+      screenWakeLock = null;
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && (isCutting || isDubbing)) keepScreenAwake();
+    });
     const voiceSlots = { male:'voiceMale', female:'voiceFemale', child:'voiceChild', elderly:'voiceElderly', comedy:'voiceComedy' };
     Object.values(voiceSlots).forEach(id => document.getElementById(id).addEventListener('change', () => {
       const values = {}; Object.entries(voiceSlots).forEach(([slot,key]) => values[slot] = document.getElementById(key).value || '');
@@ -479,6 +497,9 @@
         return;
       }
       startCutBtn.disabled = true;
+      isCutting = true;
+      keepScreenAwake();
+      cutStatusText.textContent = 'កំពុងដំណើរការ • សូមទុកអេក្រង់ភ្ញាក់ ដើម្បីជៀសវាង Android ផ្អាក Browser។';
       chunks = [];
       cutProgressFill.style.width = '0%';
       const chunkSec = chunkMinutes * 60;
@@ -588,7 +609,9 @@
         cutStatusText.textContent = '❌ កាត់វីដេអូមិនបានសម្រេច: ' + (err.message || 'មិនស្គាល់មូលហេតុ');
         alert(cutStatusText.textContent);
       } finally {
+        isCutting = false;
         startCutBtn.disabled = false;
+        releaseScreenAwakeIfIdle();
       }
     });
 
@@ -636,6 +659,7 @@
     async function runAutoDubbingQueue() {
       if (isDubbing || chunks.length === 0) return;
       isDubbing = true;
+      keepScreenAwake();
       startDubBtn.disabled = true;
       dubStatusBadge.textContent = 'កំពុងបកប្រែ និងបញ្ចូលសំឡេងខ្មែរ...';
       // អនុញ្ញាតឱ្យប្រើ GEMINI_API_KEY ដែលបានកំណត់នៅ Backend/Render
@@ -721,6 +745,7 @@
       }
       isDubbing = false;
       startDubBtn.disabled = false;
+      releaseScreenAwakeIfIdle();
       const failed = chunks.filter(c => c.status === 'error').length;
       const done = chunks.filter(c => c.status === 'done').length;
       dubStatusBadge.textContent = failed ? ('បាន ' + done + ' រួចរាល់ • បរាជ័យ ' + failed) : '✅ បកប្រែរួចរាល់ ' + done + '/' + chunks.length;
