@@ -686,9 +686,9 @@
         const item = document.createElement('div'); item.className = 'download-item';
         const heading = document.createElement('strong'); heading.textContent = ch.partLabel + ' • ' + ch.videoName;
         const preview = document.createElement('video'); preview.controls = true; preview.playsInline = true; preview.preload = 'none';
-        preview.src = String(ch.downloadUrl).replace(/^\\/api\\/download\\//, '/dub_files/');
+        preview.src = String(ch.downloadUrl).replace(/^\/api\/download\//, '/dub_files/');
         const link = document.createElement('a'); link.className = 'download-link'; link.href = ch.downloadUrl;
-        link.download = 'NiceDubber_' + String(ch.id || (idx+1)) + '_' + String(ch.videoName || 'video').replace(/\\.[^/.]+$/, '') + '.mp4';
+        link.download = 'NiceDubber_' + String(ch.id || (idx+1)) + '_' + String(ch.videoName || 'video').replace(/\.[^/.]+$/, '') + '.mp4';
         link.textContent = '⬇️ ទាញយក MP4 កង់នេះ';
         item.append(heading, preview, link); downloadList.appendChild(item);
       });
