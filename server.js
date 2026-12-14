@@ -610,7 +610,7 @@ async function processJob(jobId, inputPath, config) {
     // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
     // Process OCR/translation in shorter units to reduce peak memory and retry cost.
     // Keep 2 fps and the existing 480x854 scan quality to avoid missing moving text.
-    const CHUNK_SEC = 120;
+    const CHUNK_SEC = 60;
     const totalChunks = Math.ceil(totalDuration / CHUNK_SEC);
     let detectedTitle = config.customTitle;
     let rawCues = [];
@@ -733,7 +733,7 @@ async function processJob(jobId, inputPath, config) {
         }
       }
     };
-    await Promise.all([ttsWorker(), ttsWorker()]);
+    await Promise.all([ttsWorker(), ttsWorker(), ttsWorker()]);
     const ttsClips = ttsResults.filter(Boolean);
 
     saveJob(jobId, { ...loadJob(jobId), progress: 78, step: 'កំពុងផ្គុំសំឡេងខ្មែរ...' });
