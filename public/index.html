@@ -713,7 +713,7 @@
           <div class="chunk-top">
             <div>
               <strong>${ch.partLabel}</strong> <span class="meta">(${ch.timeRange})</span>
-              <div class="meta">${ch.videoName}</div>
+              <div class="meta">${ch.videoName}</div><div class="meta" style="margin-top:4px;">⏱️ រយៈពេលដំណើរការ៖ ${Math.floor((ch.elapsedSec||0)/60)}:${String((ch.elapsedSec||0)%60).padStart(2,"0")}</div>
             </div>
             <span class="status-tag ${ch.status}">${statusText}</span>
           </div>
@@ -783,8 +783,13 @@
           const jobId = submitData.jobId;
           let finished = false;
           const startedAt = Date.now();
+          ch.elapsedSec = 0;
+          const elapsedTimer = setInterval(() => {
+            ch.elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
+            renderChunks();
+          }, 1000);
           while (!finished) {
-            await new Promise(resolve => setTimeout(resolve, 4000));
+            await new Promise(resolve => setTimeout(resolve, 2000));
             let statusResponse = null;
             let lastPollError = null;
             for (let attempt = 0; attempt < 8; attempt++) {
@@ -818,7 +823,9 @@
             }
             if (Date.now() - startedAt > 7200000) throw new Error('ដំណើរការលើស ២ ម៉ោង សូមពិនិត្យ Server');
           }
+          clearInterval(elapsedTimer);
         } catch (err) {
+          if (typeof elapsedTimer !== 'undefined') clearInterval(elapsedTimer);
           ch.status = 'error'; ch.error = err && err.message ? err.message : 'មានបញ្ហាក្នុងការបកប្រែ';
         }
         renderChunks();
