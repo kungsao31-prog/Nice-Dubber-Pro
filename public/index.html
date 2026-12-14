@@ -224,6 +224,22 @@
   </div>
 
   <script>
+    // Surface runtime errors instead of silently leaving every control inactive.
+    (function installRuntimeDiagnostics() {
+      const show = (message) => {
+        let panel = document.getElementById('appRuntimeError');
+        if (!panel) {
+          panel = document.createElement('div');
+          panel.id = 'appRuntimeError';
+          panel.style.cssText = 'position:sticky;top:0;z-index:99999;background:#7f1d1d;color:#fff;padding:10px;border:2px solid #fca5a5;border-radius:8px;font-size:13px;white-space:pre-wrap;';
+          document.body.prepend(panel);
+        }
+        panel.textContent = 'កម្មវិធីមានកំហុស៖ ' + String(message || 'Unknown error');
+      };
+      window.addEventListener('error', (event) => show(event.message || event.error));
+      window.addEventListener('unhandledrejection', (event) => show(event.reason?.message || event.reason));
+    })();
+
     // Elements
     const videoInput = document.getElementById('videoInput');
     const urlInput = document.getElementById('urlInput');
@@ -309,29 +325,55 @@
     // --- API Keys Management ---
     const keysContainer = document.getElementById('keysContainer');
     const keyReadyBadge = document.getElementById('keyReadyBadge');
-    let keys = JSON.parse(localStorage.getItem('ndp_keys') || '["","","",""]');
+    function readSavedKeys() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem('ndp_keys') || '["","","",""]');
+        if (!Array.isArray(parsed)) return ["","","",""];
+        return parsed.slice(0, 20).map(value => typeof value === 'string' ? value : '');
+      } catch (error) {
+        console.warn('Saved API keys were invalid; resetting key fields.', error);
+        return ["","","",""];
+      }
+    }
+    let keys = readSavedKeys();
     let showKeys = false;
 
+    function persistKeys() {
+      try { localStorage.setItem('ndp_keys', JSON.stringify(keys)); }
+      catch (error) { console.warn('Could not save API keys locally:', error); }
+    }
+
     function saveAndRenderKeys() {
-      localStorage.setItem('ndp_keys', JSON.stringify(keys));
+      keys = Array.isArray(keys) ? keys.map(value => typeof value === 'string' ? value : '') : ["","","",""];
+      persistKeys();
       const validCount = keys.filter(k => k.trim().length > 10).length;
       keyReadyBadge.textContent = `${validCount} Key ត្រៀមរួច`;
-      keysContainer.innerHTML = '';
+      keysContainer.replaceChildren();
       keys.forEach((val, i) => {
         const row = document.createElement('div');
         row.className = 'key-row';
-        row.innerHTML = `
-          <span class="key-label">Key ${i + 1}</span>
-          <input type="${showKeys ? 'text' : 'password'}" value="${val}" placeholder="AIzaSy..." data-idx="${i}" />
-          <button type="button" class="secondary" onclick="pasteKey(${i})">📋 Paste</button>
-          <button type="button" class="danger" onclick="clearKey(${i})">🗑️ លុប</button>
-        `;
-        row.querySelector('input').addEventListener('input', (e) => {
-          keys[i] = e.target.value;
-          localStorage.setItem('ndp_keys', JSON.stringify(keys));
-          const c = keys.filter(k => k.trim().length > 10).length;
-          keyReadyBadge.textContent = `${c} Key ត្រៀមរួច`;
+        const label = document.createElement('span');
+        label.className = 'key-label';
+        label.textContent = `Key ${i + 1}`;
+        const input = document.createElement('input');
+        input.type = showKeys ? 'text' : 'password';
+        input.value = val;
+        input.placeholder = 'AIzaSy...';
+        input.autocomplete = 'off';
+        input.addEventListener('input', () => {
+          keys[i] = input.value;
+          persistKeys();
+          keyReadyBadge.textContent = `${keys.filter(k => k.trim().length > 10).length} Key ត្រៀមរួច`;
         });
+        const paste = document.createElement('button');
+        paste.type = 'button'; paste.className = 'secondary';
+        paste.textContent = '📋 Paste';
+        paste.addEventListener('click', () => window.pasteKey(i));
+        const clear = document.createElement('button');
+        clear.type = 'button'; clear.className = 'danger';
+        clear.textContent = '🗑️ លុប';
+        clear.addEventListener('click', () => window.clearKey(i));
+        row.append(label, input, paste, clear);
         keysContainer.appendChild(row);
       });
     }
@@ -407,7 +449,10 @@
       }
     });
 
-    blurBox.addEventListener('pointerup', () => { dragMode = null; startBox = null; });
+    const stopBlurDrag = () => { dragMode = null; startBox = null; };
+    blurBox.addEventListener('pointerup', stopBlurDrag);
+    blurBox.addEventListener('pointercancel', stopBlurDrag);
+    blurBox.addEventListener('lostpointercapture', stopBlurDrag);
     renderBlurBox(currentBlur);
 
     // --- Multi-Video Queue ---
