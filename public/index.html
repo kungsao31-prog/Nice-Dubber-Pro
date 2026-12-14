@@ -144,9 +144,7 @@
       </div>
 
       <div class="row" style="justify-content:center; margin-top:8px;">
-        <button type="button" class="chip" data-min="3">៣ នាទី / កង់</button>
-        <button type="button" class="chip active" data-min="5">៥ នាទី / កង់ (ណែនាំ)</button>
-        <button type="button" class="chip" data-min="10">១០ នាទី / កង់</button>
+        <button type="button" class="chip active" data-min="1">១ នាទី / កង់ (លឿនបំផុត)</button>
       </div>
 
       <div class="row" style="margin-top:10px;">
@@ -267,7 +265,7 @@
     let videos = [];
     let activeVideoIdx = -1;
     let currentBlur = { left: 8, top: 74, width: 84, height: 12 };
-    let chunkMinutes = 5;
+    let chunkMinutes = 1;
     let chunks = [];
     let isDubbing = false;
     let isCutting = false;
