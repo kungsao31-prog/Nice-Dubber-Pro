@@ -687,9 +687,10 @@
         const heading = document.createElement('strong'); heading.textContent = ch.partLabel + ' • ' + ch.videoName;
         const preview = document.createElement('video'); preview.controls = true; preview.playsInline = true; preview.preload = 'none';
         preview.src = String(ch.downloadUrl).replace(/^\/api\/download\//, '/dub_files/');
-        const link = document.createElement('a'); link.className = 'download-link'; link.href = ch.downloadUrl;
-        link.download = 'NiceDubber_' + String(ch.id || (idx+1)) + '_' + String(ch.videoName || 'video').replace(/\.[^/.]+$/, '') + '.mp4';
+        const link = document.createElement('button'); link.className = 'download-link'; link.type = 'button';
         link.textContent = '⬇️ ទាញយក MP4 កង់នេះ';
+        link.addEventListener('click', () => downloadFile(ch.downloadUrl,
+          'NiceDubber_' + String(ch.id || (idx+1)) + '_' + String(ch.videoName || 'video').replace(/\.[^/.]+$/, '') + '.mp4', link));
         item.append(heading, preview, link); downloadList.appendChild(item);
       });
     }
@@ -839,15 +840,38 @@
     }
     startDubBtn.addEventListener('click', runAutoDubbingQueue);
 
+    async function downloadFile(url, filename, button) {
+      if (!url) return;
+      const originalText = button ? button.textContent : '';
+      if (button) { button.disabled = true; button.textContent = '⏳ កំពុងរៀបចំទាញយក...'; }
+      try {
+        const response = await fetch(url, { cache: 'no-store' });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => '');
+          throw new Error('ទាញយកមិនបាន (HTTP ' + response.status + ')' + (detail ? ': ' + detail.slice(0,180) : ''));
+        }
+        const blob = await response.blob();
+        if (!blob || blob.size < 1000) throw new Error('ឯកសារ MP4 ទទេ ឬមិនពេញលេញទេ។ សូមសាកល្បងម្តងទៀត។');
+        const objectUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objectUrl; a.download = filename || 'NiceDubber.mp4';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+        if (button) button.textContent = '✅ បានចាប់ផ្តើមទាញយក';
+      } catch (error) {
+        alert('❌ ' + (error.message || 'មិនអាចទាញយក MP4 បានទេ'));
+        if (button) button.textContent = originalText;
+      } finally {
+        if (button) {
+          if (button.textContent !== '✅ បានចាប់ផ្តើមទាញយក') button.disabled = false;
+        }
+      }
+    }
     window.downloadChunk = (idx) => {
       const ch = chunks[idx];
       if (!ch || !ch.downloadUrl) return;
-      const a = document.createElement('a');
-      a.href = ch.downloadUrl;
-      a.download = `NiceDubber_${ch.id}_${ch.videoName.replace(/\.[^/.]+$/, '')}.mp4`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      downloadFile(ch.downloadUrl,
+        'NiceDubber_' + String(ch.id || (idx+1)) + '_' + String(ch.videoName || 'video').replace(/\.[^/.]+$/, '') + '.mp4');
     };
 
     downloadAllBtn.textContent = '⬇️ មើលបញ្ជី MP4 រួចរាល់';
