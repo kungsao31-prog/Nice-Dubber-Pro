@@ -629,7 +629,7 @@ async function processJob(jobId, inputPath, config) {
     // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
     // Process OCR/translation in shorter units to reduce peak memory and retry cost.
     // Keep 2 fps and the existing 480x854 scan quality to avoid missing moving text.
-    const CHUNK_SEC = 120;
+    const CHUNK_SEC = 180; // 3-minute AI scan segments reduce repeated API setup overhead.
     const totalChunks = Math.ceil(totalDuration / CHUNK_SEC);
     let detectedTitle = config.customTitle;
     let rawCues = [];
@@ -719,7 +719,7 @@ async function processJob(jobId, inputPath, config) {
       step: `ចាប់បាន ${cues.length} ទីតាំងអក្សរ! កំពុងបង្កើតសំឡេងខ្មែរ...`
     });
 
-    // បង្កើត TTS ពីរឃ្លាក្នុងពេលតែមួយ ដើម្បីកាត់បន្ថយពេលរង់ចាំ។
+    // បង្កើត TTS បីឃ្លាក្នុងពេលតែមួយ ដើម្បីកាត់បន្ថយពេលរង់ចាំ។
     // រក្សា index និង startMs ដើម ដូច្នេះសំឡេងនៅតាមពេលវេលាត្រឹមត្រូវ។
     const ttsResults = new Array(cues.length).fill(null);
     const ttsQueue = cues.map((cue, index) => ({ cue, index })).filter(item => item.cue.speak !== false);
@@ -752,7 +752,7 @@ async function processJob(jobId, inputPath, config) {
         }
       }
     };
-    await Promise.all([ttsWorker(), ttsWorker()]);
+    await Promise.all([ttsWorker(), ttsWorker(), ttsWorker()]);
     const ttsClips = ttsResults.filter(Boolean);
 
     saveJob(jobId, { ...loadJob(jobId), progress: 78, step: 'កំពុងផ្គុំសំឡេងខ្មែរ...' });
@@ -888,7 +888,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
 
     await execFileAsync('ffmpeg', [
-      '-y', '-threads', '1', '-filter_threads', '1', '-filter_complex_threads', '1',
+      '-y',
       '-i', inputPath, '-i', finalAudioPath,
       '-filter_complex', filterComplex,
       '-map', '[vout]',
