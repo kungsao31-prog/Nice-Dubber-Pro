@@ -765,8 +765,8 @@ async function processJob(jobId, inputPath, config) {
     const assFilePath = path.join(workDir, 'subtitles.ass');
     let assScript = `[Script Info]
 ScriptType: v4.00+
-PlayResX: 720
-PlayResY: 1280
+PlayResX: 540
+PlayResY: 960
 WrapStyle: 2
 ScaledBorderAndShadow: yes
 Shaping: 1
@@ -824,17 +824,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const bh = Math.max(0.035, Math.min(1 - by, rawH + padUp + padDown));
 
       // Keep crop coordinates and dimensions even for yuv420p compatibility.
-      const px = Math.max(0, Math.min(718, Math.floor((bx * 720) / 2) * 2));
-      const py = Math.max(0, Math.min(1278, Math.floor((by * 1280) / 2) * 2));
-      const pw = Math.max(32, Math.min(720 - px, Math.floor((bw * 720) / 2) * 2));
-      const ph = Math.max(32, Math.min(1280 - py, Math.floor((bh * 1280) / 2) * 2));
+      const px = Math.max(0, Math.min(538, Math.floor((bx * 540) / 2) * 2));
+      const py = Math.max(0, Math.min(958, Math.floor((by * 960) / 2) * 2));
+      const pw = Math.max(32, Math.min(540 - px, Math.floor((bw * 540) / 2) * 2));
+      const ph = Math.max(32, Math.min(960 - py, Math.floor((bh * 960) / 2) * 2));
 
       if (config.autoBlur) blurBoxes.push({ st, en, px, py, pw, ph });
 
       if (config.burnSub && c.khmer) {
         const cleanLine = c.khmer.replace(/[\r\n{}]/g, ' ').trim();
-        const centerX = Math.round((bx + bw / 2) * 720);
-        const centerY = Math.round((by + bh / 2) * 1280);
+        const centerX = Math.round((bx + bw / 2) * 540);
+        const centerY = Math.round((by + bh / 2) * 960);
         const stAss = formatSecToAssTime(st);
         const enAss = formatSecToAssTime(en);
         assScript += `Dialogue: 2,${stAss},${enAss},KhmerBox,,0,0,0,,{\\fnNoto Sans Khmer\\an5\\pos(${centerX},${centerY})}${cleanLine}\n`;
@@ -847,10 +847,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       const mh = Math.max(0.02, Math.min(1, config.manualBlurH));
       const mx = Math.max(0, Math.min(1 - mw, config.manualBlurX));
       const my = Math.max(0, Math.min(1 - mh, config.manualBlurY));
-      const px = Math.max(0, Math.min(718, Math.floor((mx * 720) / 2) * 2));
-      const py = Math.max(0, Math.min(1278, Math.floor((my * 1280) / 2) * 2));
-      const pw = Math.max(32, Math.min(720 - px, Math.floor((mw * 720) / 2) * 2));
-      const ph = Math.max(32, Math.min(1280 - py, Math.floor((mh * 1280) / 2) * 2));
+      const px = Math.max(0, Math.min(538, Math.floor((mx * 540) / 2) * 2));
+      const py = Math.max(0, Math.min(958, Math.floor((my * 960) / 2) * 2));
+      const pw = Math.max(32, Math.min(540 - px, Math.floor((mw * 540) / 2) * 2));
+      const ph = Math.max(32, Math.min(960 - py, Math.floor((mh * 960) / 2) * 2));
       blurBoxes.push({ st: 0, en: totalDuration, px, py, pw, ph });
     }
 
@@ -859,7 +859,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     const outFileName = `khmer_dub_${Date.now()}.mp4`;
     const outFullPath = path.join(workRoot, outFileName);
 
-    let filterComplex = `[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280`;
+    let filterComplex = `[0:v]scale=540:960:force_original_aspect_ratio=increase,crop=540:960`;
 
     if (blurBoxes.length > 0) {
       const groupedOverlays = groupBlurBoxes(blurBoxes);
@@ -888,11 +888,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     }
 
     const renderArgs = [
-      '-y', '-threads', '0', '-filter_threads', '0', '-filter_complex_threads', '0',
+      '-y', '-threads', '2', '-filter_threads', '1', '-filter_complex_threads', '1',
       '-i', inputPath, '-i', finalAudioPath,
       '-filter_complex', filterComplex,
       '-map', '[vout]', '-map', '1:a',
-      '-c:v', 'libx264', '-threads', '0', '-preset', 'ultrafast',
+      '-c:v', 'libx264', '-threads', '2', '-preset', 'ultrafast',
       '-crf', '27', '-bufsize', '1M', '-maxrate', '1400k',
       '-c:a', 'aac', '-b:a', '128k', '-shortest',
       '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats',
