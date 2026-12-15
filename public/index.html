@@ -1062,3 +1062,196 @@
   </script>
 </body>
 </html>
+<!-- ឧទាហរណ៍ប៊ូតុង និងកន្លែងបង្ហាញស្ថានភាពក្នុង UI (បើមានស្រាប់ អាចប្រើ ID ដូចគ្នា) -->
+<button id="btnAutoTranslateQueue" type="button">▶️ បន្តបកប្រែជួរដោយស្វ័យប្រវត្តិ</button>
+<div id="queueStatusText">ត្រៀមរួចរាល់</div>
+
+<script>
+/**
+ * កូដបកប្រែបន្តបន្ទាប់ជំនួសកូដចាស់ (Auto Queue + Multi-Key Rotation + Batching)
+ */
+class NiceDubberQueueEngine {
+  constructor(options = {}) {
+    this.apiKeys = this.loadApiKeys(options.apiKeys);
+    this.keyIndex = 0;
+    this.model = options.model || "gemini-2.5-flash";
+    this.batchSize = options.batchSize || 12;
+    this.retryDelayMs = options.retryDelayMs || 1500;
+    this.isRunning = false;
+    this.stopRequested = false;
+  }
+
+  // ទាញយក API Keys ពី Input លើអេក្រង់ ឬពី Array ដែលផ្ញើចូល
+  loadApiKeys(manualKeys = []) {
+    if (Array.isArray(manualKeys) && manualKeys.filter(Boolean).length > 0) {
+      return manualKeys.map((k) => String(k).trim()).filter(Boolean);
+    }
+
+    const inputEls = document.querySelectorAll(
+      'input[type="password"], input[type="text"][placeholder*="Key" i], input[id*="key" i], input[class*="key" i]'
+    );
+    const keys = [];
+    inputEls.forEach((el) => {
+      const val = (el.value || "").trim();
+      if (val && !keys.includes(val)) {
+        keys.push(val);
+      }
+    });
+    return keys;
+  }
+
+  getCurrentKey() {
+    if (!this.apiKeys.length) {
+      throw new Error("សូមបញ្ចូល API Key យ៉ាងហោចណាស់ ១ ជាមុនសិន");
+    }
+    return this.apiKeys[this.keyIndex % this.apiKeys.length];
+  }
+
+  rotateKey() {
+    if (this.apiKeys.length > 1) {
+      this.keyIndex = (this.keyIndex + 1) % this.apiKeys.length;
+    }
+    return this.getCurrentKey();
+  }
+
+  stop() {
+    this.stopRequested = true;
+  }
+
+  async translateBatch(items, targetLang = "Khmer") {
+    if (!items.length) return [];
+
+    let attempts = 0;
+    const maxAttempts = Math.max(this.apiKeys.length * 2, 4);
+
+    while (attempts < maxAttempts) {
+      if (this.stopRequested) {
+        throw new Error("បានបញ្ឈប់ការបកប្រែតាមសំណើ");
+      }
+
+      const apiKey = this.getCurrentKey();
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const prompt = [
+        `Translate each item below into natural, accurate spoken ${targetLang} suitable for video dubbing.`,
+        `Return ONLY a valid JSON array of strings with the EXACT same length (${items.length} items).`,
+        `Source items: ${JSON.stringify(items)}`
+      ].join("\n");
+
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json"
+            }
+          })
+        });
+
+        if (response.status === 429 || response.status === 403 || response.status >= 500) {
+          this.rotateKey();
+          attempts++;
+          await new Promise((r) => setTimeout(r, this.retryDelayMs));
+          continue;
+        }
+
+        const data = await response.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "[]";
+        const parsed = JSON.parse(rawText);
+
+        if (Array.isArray(parsed) && parsed.length === items.length) {
+          // ប្តូរ Key បន្ទាប់សម្រាប់ Batch ក្រោយ
+          this.rotateKey();
+          return parsed.map((t) => String(t ?? ""));
+        }
+
+        attempts++;
+      } catch (err) {
+        this.rotateKey();
+        attempts++;
+        await new Promise((r) => setTimeout(r, this.retryDelayMs));
+      }
+    }
+
+    throw new Error("បរាជ័យក្នុងការបកប្រែក្រុមអត្ថបទ បន្ទាប់ពីប្តូរ Key ព្យាយាមរួច");
+  }
+
+  // រត់ជួរបកប្រែបន្តបន្ទាប់ពីកង់មួយទៅកង់មួយ
+  async runQueue(segments = [], onItemDone = null, onAllDone = null) {
+    this.apiKeys = this.loadApiKeys(this.apiKeys);
+    this.isRunning = true;
+    this.stopRequested = false;
+
+    const allTranslated = [];
+    const total = segments.length;
+
+    try {
+      for (let i = 0; i < total; i += this.batchSize) {
+        if (this.stopRequested) break;
+
+        const batch = segments.slice(i, i + this.batchSize);
+        const translatedBatch = await this.translateBatch(batch);
+
+        for (let j = 0; j < translatedBatch.length; j++) {
+          const globalIndex = i + j;
+          const khmerText = translatedBatch[j];
+          allTranslated[globalIndex] = khmerText;
+
+          if (typeof onItemDone === "function") {
+            const percent = Math.round(((globalIndex + 1) / total) * 100);
+            await onItemDone({
+              index: globalIndex,
+              total,
+              percent,
+              sourceText: segments[globalIndex],
+              translatedText: khmerText
+            });
+          }
+        }
+      }
+
+      if (typeof onAllDone === "function") {
+        onAllDone(allTranslated, this.stopRequested);
+      }
+
+      return allTranslated;
+    } finally {
+      this.isRunning = false;
+    }
+  }
+}
+
+// --- ភ្ជាប់ទៅនឹង UI របស់អ្នក ---
+window.dubberQueue = new NiceDubberQueueEngine({
+  model: "gemini-2.5-flash",
+  batchSize: 12
+});
+
+// ឧទាហរណ៍ហៅប្រើប្រាស់ពេលចុចប៊ូតុង៖
+// const btn = document.getElementById("btnAutoTranslateQueue");
+// const statusEl = document.getElementById("queueStatusText");
+//
+// btn?.addEventListener("click", async () => {
+//   // ដាក់ Array អត្ថបទ/ឃ្លា/កង់ ដែលចង់បកប្រែនៅទីនេះ (ឧទាហរណ៍ ["Hello", "How are you?"])
+//   const linesToTranslate = window.currentSubtitleLines || ["សាកល្បងឃ្លាទី១", "សាកល្បងឃ្លាទី២"];
+//
+//   statusEl.textContent = "កំពុងចាប់ផ្តើមបកប្រែជួរដោយស្វ័យប្រវត្តិ...";
+//   const results = await window.dubberQueue.runQueue(
+//     linesToTranslate,
+//     async (info) => {
+//       statusEl.textContent = `កំពុងបកប្រែ... ${info.percent}% (${info.index + 1}/${info.total})`;
+//       // បើមាន Function បង្កើតសំឡេង/បន្តកង់បន្ទាប់ អាចហៅត្រង់នេះបាន
+//     },
+//     (finalList, stopped) => {
+//       statusEl.textContent = stopped
+//         ? "បានបញ្ឈប់ការបកប្រែ"
+//         : `បកប្រែចប់ 100% (${finalList.length} ឃ្លា)`;
+//       console.log("លទ្ធផលបកប្រែខ្មែរ៖", finalList);
+//     }
+//   );
+// });
+        </script>
+        
