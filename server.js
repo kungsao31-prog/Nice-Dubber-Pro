@@ -122,8 +122,24 @@ app.get('/api/voice-library', async (req, res) => {
 app.get('/api/download/:filename', (req, res) => {
   const safeName = path.basename(req.params.filename);
   const filePath = path.join(workRoot, safeName);
-  if (!fs.existsSync(filePath)) return res.status(404).send('រកមិនឃើញឯកសារវីដេអូទេ សូមដំណើរការម្តងទៀត!');
-  res.download(filePath, safeName);
+  if (safeName !== req.params.filename || !fs.existsSync(filePath)) {
+    return res.status(404).type('text/plain; charset=utf-8').send('រកមិនឃើញឯកសារ MP4 ទេ។ សូមពិនិត្យថាការងារបកប្រែបានបញ្ចប់ និងសាកល្បងម្តងទៀត។');
+  }
+  let stat;
+  try { stat = fs.statSync(filePath); } catch (err) {
+    return res.status(404).send('ឯកសារ MP4 មិនអាចចូលប្រើបានទេ។');
+  }
+  if (!stat.isFile() || stat.size < 1000) {
+    return res.status(410).type('text/plain; charset=utf-8').send('ឯកសារ MP4 មិនពេញលេញទេ។ សូមដំណើរការកង់នេះឡើងវិញ។');
+  }
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.download(filePath, safeName, (err) => {
+    if (err && !res.headersSent) {
+      console.error('MP4 download failed:', safeName, err.message);
+      res.status(500).send('មានបញ្ហាពេលបញ្ជូន MP4។ សូមចុចទាញយកម្តងទៀត។');
+    }
+  });
 });
 
 // បំបែកវីដេអូជាកង់ៗ ដើម្បីឱ្យ Frontend បកប្រែ និងបញ្ចូលសំឡេងតាមលំដាប់
@@ -578,6 +594,9 @@ app.post('/api/dub', upload.single('video'), async (req, res) => {
 });
 
 app.get('/api/status/:id', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   const job = loadJob(req.params.id);
   if (!job) {
     return res.json({
@@ -885,11 +904,16 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       '-movflags', '+faststart',
       outFullPath
     ], { timeout: 7200000 });
+    if (!fs.existsSync(outFullPath) || fs.statSync(outFullPath).size < 1000) {
+      throw new Error('FFmpeg មិនបានបង្កើត MP4 ពេញលេញទេ។ សូមពិនិត្យទំហំផ្ទុក និង Render Logs។');
+    }
     saveJob(jobId, {
       ...loadJob(jobId),
       progress: 100,
       status: 'done',
       step: `រួចរាល់ 100% (ចាប់បាន ${cues.length} ទីតាំងអក្សរ)!`,
+      outputFile: outFileName,
+      outputBytes: fs.statSync(outFullPath).size,
       downloadUrl: `/api/download/${outFileName}`
     });
   } catch (err) {
