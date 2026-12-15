@@ -782,37 +782,43 @@
             throw new Error(submitData.error || ('Server មិនទទួលវីដេអូ (HTTP ' + submitResponse.status + ')'));
           }
           const jobId = submitData.jobId;
+          ch.jobId = jobId;
           let finished = false;
           const startedAt = Date.now();
           ch.elapsedSec = 0;
+          let consecutivePollErrors = 0;
           const elapsedTimer = setInterval(() => {
             ch.elapsedSec = Math.floor((Date.now() - startedAt) / 1000);
             renderChunks();
           }, 1000);
           while (!finished) {
-            await new Promise(resolve => setTimeout(resolve, 2000));
+            await new Promise(resolve => setTimeout(resolve, 2500));
             let statusResponse = null;
-            let lastPollError = null;
-            for (let attempt = 0; attempt < 8; attempt++) {
-              try {
-                statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), { cache: 'no-store' });
-                if (!statusResponse.ok) throw new Error('HTTP ' + statusResponse.status);
-                lastPollError = null;
-                break;
-              } catch (pollError) {
-                lastPollError = pollError;
-                if (attempt < 7) {
-                  ch.step = 'Server ដាច់បណ្ដោះអាសន្ន កំពុងភ្ជាប់ឡើងវិញ (' + (attempt + 1) + '/8)...';
-                  renderChunks();
-                  await new Promise(resolve => setTimeout(resolve, Math.min(15000, 3000 * (attempt + 1))));
-                }
+            try {
+              statusResponse = await fetch('/api/status/' + encodeURIComponent(jobId), {
+                cache: 'no-store',
+                headers: { 'Cache-Control': 'no-cache' }
+              });
+              if (!statusResponse.ok) {
+                throw new Error('HTTP ' + statusResponse.status);
               }
-            }
-            if (lastPollError || !statusResponse) {
-              throw new Error('មិនអាចភ្ជាប់ Server ដើម្បីពិនិត្យវឌ្ឍនភាពបានទេ៖ ' + (lastPollError?.message || 'Network error') + '។ សូមពិនិត្យ Render Logs ថាតើ Server បាន Restart ឬអត់។');
+              consecutivePollErrors = 0;
+            } catch (pollError) {
+              consecutivePollErrors++;
+              const waitSeconds = Math.min(30, 3 * Math.pow(1.5, Math.min(consecutivePollErrors - 1, 8)));
+              ch.step = 'ការតភ្ជាប់ Server ដាច់បណ្ដោះអាសន្ន។ កំពុងភ្ជាប់ឡើងវិញ... (' +
+                consecutivePollErrors + ' ដង • រង់ចាំ ' + Math.ceil(waitSeconds) + ' វិនាទី)';
+              renderChunks();
+              if (Date.now() - startedAt > 7200000) {
+                throw new Error('មិនអាចភ្ជាប់ Server បានលើស ២ ម៉ោង៖ ' + (pollError.message || 'Network error'));
+              }
+              await new Promise(resolve => setTimeout(resolve, waitSeconds * 1000));
+              continue;
             }
             const job = await statusResponse.json();
-            if (job.status === 'error') throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
+            if (job.status === 'error') {
+              throw new Error(job.error || 'ការបកប្រែបរាជ័យ');
+            }
             ch.pct = Math.max(5, Math.min(99, Number(job.progress) || ch.pct));
             ch.step = job.step || 'កំពុងដំណើរការ...';
             renderChunks();
@@ -821,6 +827,7 @@
               ch.downloadUrl = job.downloadUrl;
               ch.detectedTitle = job.detectedTitle || '';
               ch.status = 'done'; ch.pct = 100; finished = true;
+              ch.jobId = '';
             }
             if (Date.now() - startedAt > 7200000) throw new Error('ដំណើរការលើស ២ ម៉ោង សូមពិនិត្យ Server');
           }
