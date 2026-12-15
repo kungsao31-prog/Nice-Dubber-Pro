@@ -629,7 +629,7 @@ async function processJob(jobId, inputPath, config) {
     // កាត់វីដេអូស្កេនជាកង់ៗ (១ កង់ ១៨០ វិនាទី = ៣ នាទី) ដើម្បីកុំឱ្យ Base64 ផ្ទុកពេញ RAM 512MB
     // Process OCR/translation in shorter units to reduce peak memory and retry cost.
     // Keep 2 fps and the existing 480x854 scan quality to avoid missing moving text.
-    const CHUNK_SEC = 120;
+    const CHUNK_SEC = 180; // 3-minute AI scan segments reduce repeated API setup overhead.
     const totalChunks = Math.ceil(totalDuration / CHUNK_SEC);
     let detectedTitle = config.customTitle;
     let rawCues = [];
@@ -719,7 +719,7 @@ async function processJob(jobId, inputPath, config) {
       step: `ចាប់បាន ${cues.length} ទីតាំងអក្សរ! កំពុងបង្កើតសំឡេងខ្មែរ...`
     });
 
-    // បង្កើត TTS ពីរឃ្លាក្នុងពេលតែមួយ ដើម្បីកាត់បន្ថយពេលរង់ចាំ។
+    // បង្កើត TTS បីឃ្លាក្នុងពេលតែមួយ ដើម្បីកាត់បន្ថយពេលរង់ចាំ។
     // រក្សា index និង startMs ដើម ដូច្នេះសំឡេងនៅតាមពេលវេលាត្រឹមត្រូវ។
     const ttsResults = new Array(cues.length).fill(null);
     const ttsQueue = cues.map((cue, index) => ({ cue, index })).filter(item => item.cue.speak !== false);
@@ -752,7 +752,7 @@ async function processJob(jobId, inputPath, config) {
         }
       }
     };
-    await Promise.all([ttsWorker(), ttsWorker()]);
+    await Promise.all([ttsWorker(), ttsWorker(), ttsWorker()]);
     const ttsClips = ttsResults.filter(Boolean);
 
     saveJob(jobId, { ...loadJob(jobId), progress: 78, step: 'កំពុងផ្គុំសំឡេងខ្មែរ...' });
@@ -887,23 +887,49 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
       filterComplex += `,ass='${escapedAss}'[vout]`;
     }
 
-    await execFileAsync('ffmpeg', [
-      '-y', '-threads', '1', '-filter_threads', '1', '-filter_complex_threads', '1',
+    const renderArgs = [
+      '-y', '-threads', '0', '-filter_threads', '0', '-filter_complex_threads', '0',
       '-i', inputPath, '-i', finalAudioPath,
       '-filter_complex', filterComplex,
-      '-map', '[vout]',
-      '-map', '1:a',
-      '-c:v', 'libx264',
-      '-preset', 'ultrafast',
-      '-crf', '27',
-      '-bufsize', '1M',
-      '-maxrate', '1400k',
-      '-c:a', 'aac',
-      '-b:a', '128k',
-      '-shortest',
-      '-movflags', '+faststart',
+      '-map', '[vout]', '-map', '1:a',
+      '-c:v', 'libx264', '-threads', '0', '-preset', 'ultrafast',
+      '-crf', '27', '-bufsize', '1M', '-maxrate', '1400k',
+      '-c:a', 'aac', '-b:a', '128k', '-shortest',
+      '-movflags', '+faststart', '-progress', 'pipe:1', '-nostats',
       outFullPath
-    ], { timeout: 7200000 });
+    ];
+    await new Promise((resolve, reject) => {
+      const ff = spawn('ffmpeg', renderArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+      let stderr = '', buffer = '', settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          ff.kill('SIGTERM');
+          finish(new Error('ការបង្កើត MP4 ចំណាយពេលលើស ២ ម៉ោង។ សូមពិនិត្យ Render Logs។'));
+        }
+      }, 7200000);
+      const finish = err => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        err ? reject(err) : resolve();
+      };
+      ff.stdout.on('data', chunk => {
+        buffer += chunk.toString();
+        const lines = buffer.split(/\\r?\\n/);
+        buffer = lines.pop() || '';
+        for (const line of lines) {
+          const m = line.match(/^out_time_ms=(\\d+)/);
+          if (m) {
+            const pct = Math.min(99, 88 + Math.floor(Math.min(1, Number(m[1]) / 1000000 / totalDuration) * 11));
+            const prev = loadJob(jobId) || {};
+            if (pct > (prev.progress || 88)) saveJob(jobId, { ...prev, progress: pct, step: 'កំពុងបង្កើត MP4 ចុងក្រោយ... ' + pct + '%' });
+          }
+        }
+      });
+      ff.stderr.on('data', chunk => { if (stderr.length < 12000) stderr += chunk.toString().slice(0, 12000 - stderr.length); });
+      ff.on('error', finish);
+      ff.on('close', code => code === 0 ? finish() : finish(new Error('FFmpeg បង្កើត MP4 មិនបានសម្រេច (code ' + code + ')។ ' + stderr.slice(-2000))));
+    });
     if (!fs.existsSync(outFullPath) || fs.statSync(outFullPath).size < 1000) {
       throw new Error('FFmpeg មិនបានបង្កើត MP4 ពេញលេញទេ។ សូមពិនិត្យទំហំផ្ទុក និង Render Logs។');
     }
